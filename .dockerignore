@@ -1,0 +1,15 @@
+node_modules
+.next
+.git
+.github
+.env*
+!.env.example
+*.db
+*.db-shm
+*.db-wal
+private
+tools
+results
+docs
+examples
+.n8n

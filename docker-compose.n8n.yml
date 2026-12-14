@@ -1,0 +1,38 @@
+# Adds n8n next to the app. --env-file lets Compose read DESK_SECRET from .env.local:
+#
+#   docker compose --env-file .env.local -f docker-compose.yml -f docker-compose.n8n.yml up --build
+#
+# n8n shares the app's network, so http://127.0.0.1:3000 (used by the workflows) reaches the app and
+# http://127.0.0.1:5678 (used by the app) reaches n8n, the same as without Docker.
+services:
+  app:
+    environment:
+      N8N_APPROVAL_URL: http://127.0.0.1:5678/webhook/enquiry-approved
+    ports:
+      - "127.0.0.1:5678:5678"
+
+  n8n:
+    # Pinned to the version the workflows were checked against.
+    image: docker.n8n.io/n8nio/n8n:2.49.9
+    network_mode: "service:app"
+    depends_on:
+      - app
+    environment:
+      N8N_LISTEN_ADDRESS: 0.0.0.0
+      # Where the three notification workflows post (empty until you choose an ntfy topic).
+      NTFY_TOPIC_URL: ${NTFY_TOPIC_URL:-}
+      # Do not store enquiry text or the shared secret in n8n's own database.
+      EXECUTIONS_DATA_SAVE_ON_SUCCESS: none
+      EXECUTIONS_DATA_SAVE_ON_ERROR: none
+      EXECUTIONS_DATA_PRUNE: "false"
+      # The workflows read DESK_SECRET from the environment. This also lets any workflow you import
+      # read every variable of this container, so import only workflows you trust. Do NOT add your
+      # Anthropic key here.
+      N8N_BLOCK_ENV_ACCESS_IN_NODE: "false"
+      DESK_SECRET: ${DESK_SECRET:?set DESK_SECRET in .env.local and pass --env-file .env.local}
+    volumes:
+      - n8n-data:/home/node/.n8n
+    restart: unless-stopped
+
+volumes:
+  n8n-data:

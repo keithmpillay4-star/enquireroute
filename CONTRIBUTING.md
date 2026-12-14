@@ -1,0 +1,33 @@
+# Contributing
+
+Thanks for helping. EnquireRoute is a small project with one strict rule: **nothing is ever sent to a customer.** A person approves every reply, and approved replies only become Gmail drafts. Changes that break that rule will not be merged.
+
+## Ground rules
+
+- **No real customer data, ever.** Fixtures, screenshots, issues and pull requests must use invented people and businesses. Do not paste real enquiries into an issue.
+- **No secrets.** Never commit `.env.local`, API keys, tokens or databases. `.env.example` holds placeholders only.
+- **No send path.** Do not add a Gmail send/reply node, an SMTP node, or a credential scope that can send. `n8n/workflows.test.ts` fails if you do.
+- **Be honest in docs.** New limits go in `docs/known-limits.md`. Do not claim legal compliance.
+
+## Setup
+
+```bash
+npm ci
+cp .env.example .env.local   # then edit: set DESK_SECRET (32+ characters)
+npm run db:migrate
+npm run dev
+```
+
+The default AI mode is `mock` (recorded answers and keyword rules, free). Real mode needs `ANTHROPIC_API_KEY` and costs a little per enquiry.
+
+## Before you open a pull request
+
+```bash
+npm run lint && npm run typecheck && npm test && npm run build
+```
+
+Add or update tests for what you change. Keep pull requests small and say what you tested. If you change the prompt or the grounding check, run `npm run eval` on the tuning set and describe the result. The hold-out set is for a single final check, so please do not tune against it.
+
+## Style
+
+TypeScript strict, small files, plain names. Prefer a short explanation of why over a clever trick.

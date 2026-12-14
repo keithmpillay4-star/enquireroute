@@ -1,0 +1,8 @@
+{
+  "name": "#1042",
+  "order_number": 1042,
+  "email": "shopper.sample@example.com",
+  "note": "Hi, could you deliver this on Friday afternoon instead? And is gift wrapping included?",
+  "line_items": [{ "title": "Scented candle set", "quantity": 2 }],
+  "shipping_address": { "name": "Sample Shopper", "address1": "12 Protea Street", "city": "Pretoria", "phone": "0821234567" }
+}

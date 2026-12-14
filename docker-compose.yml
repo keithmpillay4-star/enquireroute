@@ -1,0 +1,22 @@
+# EnquireRoute with Docker. Nothing secret is in this file: values come from .env.local
+# (copy .env.example to .env.local first).
+#
+#   docker compose up --build        # the app only, on http://127.0.0.1:3000
+#   to add n8n, see docker-compose.n8n.yml
+#
+# The app is published on 127.0.0.1 only. To serve it anywhere else, put HTTPS in front of it,
+# add a login, and set ALLOWED_HOSTS and COOKIE_SECURE=1 in .env.local. See docs/self-hosting.md.
+services:
+  app:
+    build: .
+    env_file: .env.local
+    environment:
+      DB_PATH: /data/enquireroute.db
+    ports:
+      - "127.0.0.1:3000:3000"
+    volumes:
+      - app-data:/data
+    restart: unless-stopped
+
+volumes:
+  app-data:

@@ -1,0 +1,109 @@
+{
+  "name": "EnquireRoute - quote follow-ups",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "days",
+              "daysInterval": 1,
+              "triggerAtHour": 9
+            }
+          ]
+        }
+      },
+      "id": "i0000001-0001-4000-8000-000000000001",
+      "name": "Every morning",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "message",
+        "operation": "getAll",
+        "returnAll": false,
+        "limit": 100,
+        "simple": false,
+        "filters": {
+          "q": "in:sent newer_than:30d",
+          "readStatus": "both"
+        },
+        "options": {}
+      },
+      "id": "i0000001-0003-4000-8000-000000000003",
+      "name": "Read sent mail",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        260,
+        0
+      ],
+      "alwaysOutputData": true,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://127.0.0.1:3000/api/followups",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-Desk-Secret",
+              "value": "={{ $env.DESK_SECRET }}"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 15000
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ gmail_ok: $input.all().every(i => i.json.threadId || Object.keys(i.json).length === 0), sent: $input.all().filter(i => i.json.threadId).map(i => ({ thread_id: i.json.threadId, time: Date.parse(i.json.date) })) }) }}"
+      },
+      "id": "i0000001-0002-4000-8000-000000000002",
+      "name": "Draft due follow-ups",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        520,
+        0
+      ],
+      "executeOnce": true
+    }
+  ],
+  "connections": {
+    "Every morning": {
+      "main": [
+        [
+          {
+            "node": "Read sent mail",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read sent mail": {
+      "main": [
+        [
+          {
+            "node": "Draft due follow-ups",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataSuccessExecution": "none"
+  }
+}

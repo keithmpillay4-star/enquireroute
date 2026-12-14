@@ -1,0 +1,1 @@
+ALTER TABLE `cases` ADD `sent_at` integer;

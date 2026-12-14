@@ -1,0 +1,105 @@
+{
+  "name": "EnquireRoute - Gmail intake",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 2
+            }
+          ]
+        }
+      },
+      "id": "g0000001-0001-4000-8000-000000000001",
+      "name": "Every 2 minutes",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "message",
+        "operation": "getAll",
+        "returnAll": false,
+        "limit": 50,
+        "simple": false,
+        "filters": {
+          "q": "label:enquiries newer_than:7d -from:me -in:drafts",
+          "readStatus": "both"
+        },
+        "options": {}
+      },
+      "id": "g0000001-0003-4000-8000-000000000003",
+      "name": "Read labelled mail",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        260,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://127.0.0.1:3000/api/triage",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-Desk-Secret",
+              "value": "={{ $env.DESK_SECRET }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ sender: $json.from?.value?.[0]?.address || 'unknown-sender@example.invalid', subject: ($json.subject || '').slice(0, 300), body: ($json.text || $json.subject || '(empty email)').slice(0, 10000), source_id: $json.id || '', thread_id: $json.threadId || '' }) }}",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "id": "g0000001-0002-4000-8000-000000000002",
+      "name": "Send to EnquireRoute",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        520,
+        0
+      ]
+    }
+  ],
+  "connections": {
+    "Every 2 minutes": {
+      "main": [
+        [
+          {
+            "node": "Read labelled mail",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read labelled mail": {
+      "main": [
+        [
+          {
+            "node": "Send to EnquireRoute",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataSuccessExecution": "none"
+  }
+}

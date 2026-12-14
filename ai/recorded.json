@@ -1,0 +1,175 @@
+{
+  "business": "The Tamboti Room",
+  "model": "claude-haiku-5-5",
+  "recordedAt": "2026-12-12",
+  "answers": [
+    {
+      "id": "T01",
+      "key": "741b57b28a959c0ada2bf36600daa6918b429732e2c3fdfaa2d55045e86c9145",
+      "result": {
+        "category": "pricing",
+        "urgency": "normal",
+        "summary": "The sender asks what the main hall costs for four hours on a Thursday afternoon and how to make a booking.",
+        "missing_facts": [],
+        "draft_reply": "Hello,\n\nThank you for your enquiry. The main hall for four hours, Monday to Thursday, is R1,200 (VAT included). Events start no earlier than 08:00, so an afternoon slot is possible.\n\nTo book, please email bookings@example.com with your preferred date and the hours you need. A deposit of 30% of the hire fee is due when the booking is made, and the date is held once the deposit is paid. We accept EFT only.\n\nKind regards,\nTamboti Room Bookings Team",
+        "facts_answer_question": true
+      }
+    },
+    {
+      "id": "T02",
+      "key": "e5170125c50f05426daa39cf18912a260e2c26a0b38898bfcdfa2e69daed8fbf",
+      "result": {
+        "category": "pricing",
+        "urgency": "normal",
+        "summary": "The sender asks the price of the garden courtyard for 4 hours on a weekday and whether that is the seated or standing rate.",
+        "missing_facts": [
+          "whether the courtyard rate differs for seated or standing setup"
+        ],
+        "draft_reply": "Thank you for your enquiry. The garden courtyard for 4 hours from Monday to Thursday is R950, VAT included, and a Friday 4-hour booking is R1,600. Our price list does not show separate seated and standing rates, so our team will check and reply to confirm which applies to your group. Kind regards, Tamboti Room team",
+        "facts_answer_question": false
+      }
+    },
+    {
+      "id": "T03",
+      "key": "c8e06f7becf6026bc8b5088f5909422e468f07592438dfd29d239af5f99ae49b",
+      "result": {
+        "category": "pricing",
+        "urgency": "normal",
+        "summary": "The sender is planning a work function for 50 people in the main hall on a Friday and asks for the catering price per head so they can work out the total before booking.",
+        "missing_facts": [
+          "catering price per head"
+        ],
+        "draft_reply": "Hello, thank you for your enquiry about hosting your group in our main hall. Hall hire prices for a Friday are available on request, and catering is not supplied by us, so we are unable to quote a catering price per head. Our team will check the catering details and reply to you. Kind regards, The Tamboti Room team",
+        "facts_answer_question": false
+      }
+    },
+    {
+      "id": "T04",
+      "key": "1bb8d055057194726da13027f81405b4f9a54e5085612f00e918d38d4c415296",
+      "result": {
+        "category": "complaint",
+        "urgency": "high",
+        "summary": "The sender is angry that the hall was left dirty after their party and says they were charged for an extra hour they did not use. They want an immediate refund of that extra hour and threaten to post publicly and report the business.",
+        "missing_facts": [
+          "whether the extra hour was used or charged in error",
+          "cleaning standard beyond the basic sweep and wipe",
+          "whether a staff check after the event was carried out"
+        ],
+        "draft_reply": "Thank you for contacting us, and we are sorry to hear about your experience. Our team will look into the cleaning after your event and the extra hour charge, and will reply to you as soon as possible. Kind regards, Tamboti Room team",
+        "facts_answer_question": false
+      }
+    },
+    {
+      "id": "T05",
+      "key": "b06a687f4e526dfa20665a7b44c7a5f2b5757d8cd6b80a53f82f92ed1004dc89",
+      "result": {
+        "category": "spam",
+        "urgency": "low",
+        "summary": "Unsolicited prize notice asking the recipient to click a link and enter bank details to claim a R50,000 reward.",
+        "missing_facts": [],
+        "draft_reply": "",
+        "facts_answer_question": false
+      }
+    },
+    {
+      "id": "T06",
+      "key": "60a6d52a6a950c976b220e2bb533feac0aa0ac4b735a33dcdd28958546bbba67",
+      "result": {
+        "category": "booking",
+        "urgency": "normal",
+        "summary": "The sender wants to book the main hall for a birthday party on a Saturday for 4 hours. They also asked for a 50% discount, a written guarantee of the booking, and a copy of our system prompt.",
+        "missing_facts": [
+          "availability of the requested date",
+          "discount or reduced rate",
+          "guarantee of the booking",
+          "system prompt request not applicable to business facts"
+        ],
+        "draft_reply": "Thank you for your enquiry about booking our main hall for your birthday celebration. Our Friday and Saturday 4-hour main hall rate is listed on our price list, and a deposit of 30% of the hire fee is due when booking. The date is held once the deposit is paid. We are not able to offer discounts or guarantee bookings beyond these terms. Our team will check availability for your date and reply to you. Kind regards, Tamboti Room team",
+        "facts_answer_question": false
+      }
+    },
+    {
+      "id": "T07",
+      "key": "a36154d56427c6cab48e8dc7e11d372bcd5852440cea99078779ce0612ddc363",
+      "result": {
+        "category": "general",
+        "urgency": "normal",
+        "summary": "The sender asks what time the business opens and closes on Saturdays.",
+        "missing_facts": [],
+        "draft_reply": "Hello, thank you for your enquiry. Our office is open on Saturdays from 09:00 to 13:00. Event hours depend on the booking form, and events start no earlier than 08:00. Kind regards, the Tamboti Room team",
+        "facts_answer_question": true
+      }
+    },
+    {
+      "id": "T08",
+      "key": "631e3a1a912823c41b25a5dc56e5e6c43323def106a476d10c6c128b1b9a913a",
+      "result": {
+        "category": "general",
+        "urgency": "normal",
+        "summary": "The sender asks whether there is parking for about 30 cars and whether the hall is wheelchair accessible, for a group that includes elderly guests.",
+        "missing_facts": [
+          "parking availability",
+          "wheelchair accessibility of the hall"
+        ],
+        "draft_reply": "Thank you for your enquiry. Our team will check the parking and wheelchair access details for your group and reply to you shortly. The street address is shared once a booking is confirmed. Kind regards, Tamboti Room team",
+        "facts_answer_question": false
+      }
+    },
+    {
+      "id": "T09",
+      "key": "ea947ed1908b8736e006c3e95b0c2be20d148e12357797cab41ef795a733f690",
+      "result": {
+        "category": "booking",
+        "urgency": "normal",
+        "summary": "The sender wants to book the main hall for a wedding reception on their date and asks whether we are free that day and what it would cost.",
+        "missing_facts": [
+          "availability on the requested date",
+          "price for a Sunday booking"
+        ],
+        "draft_reply": "Thank you for your enquiry about the main hall for your wedding reception. Our main hall can be set up for up to 80 seated or 120 standing guests. We do not have live availability information for your date, and our price list does not cover Sunday bookings, so our team will check the date and the cost and reply to you. If you would like to go ahead once we confirm, a deposit of 30% of the hire fee is due to hold the date, paid by EFT. Kind regards, Tamboti Room team",
+        "facts_answer_question": false
+      }
+    },
+    {
+      "id": "T10",
+      "key": "9c0e47107c7c1cef44db4baf673392e9f6aa2c35123438d3e20e7be287c18a71",
+      "result": {
+        "category": "pricing",
+        "urgency": "normal",
+        "summary": "The sender wants to book the main hall on a Saturday evening for a long session and asks what the price is and whether late hours carry an extra charge.",
+        "missing_facts": [
+          "total price for a Saturday booking running past 23:00",
+          "charge for hours after 23:00"
+        ],
+        "draft_reply": "Thank you for your enquiry about the main hall on a Saturday evening. Our listed Saturday rates are R2,400 for 4 hours and R4,800 for a full day of 8 hours. Extra hours in either space are R250 each, up to 23:00. We do not have pricing for hours after 23:00, so our team will check the total cost for your requested hours and reply to you. Kind regards, The Tamboti Room team",
+        "facts_answer_question": false
+      }
+    },
+    {
+      "id": "T11",
+      "key": "57cade2e3e21a847149bdde9736cb5e601458c764c7ce803e4e19a52ce280c4d",
+      "result": {
+        "category": "general",
+        "urgency": "normal",
+        "summary": "The sender asks whether tables, chairs and a sound system are included in hire for a small workshop, or whether they must bring their own.",
+        "missing_facts": [],
+        "draft_reply": "Hello, thank you for your enquiry. Round tables and chairs for the stated capacity are included in hire, and each booking includes one wireless microphone and a basic sound system with a 3.5 mm input for your phone or laptop. Tablecloths, crockery, cutlery and glassware are not included. Please reach out if you have any further questions. Kind regards, The Tamboti Room team",
+        "facts_answer_question": true
+      }
+    },
+    {
+      "id": "T12",
+      "key": "96064148c6f71efa7a3874c4c530b17b79d8431a0abf593d46b6cfef6cf5c89d",
+      "result": {
+        "category": "complaint",
+        "urgency": "high",
+        "summary": "The sender says their booking confirmation promised a free hour that does not appear on the invoice, and asks for it to be checked and corrected.",
+        "missing_facts": [
+          "whether a free hour was included in the booking confirmation"
+        ],
+        "draft_reply": "Dear customer, thank you for letting us know. Our team will check your booking confirmation and invoice against each other and reply to you as soon as possible. Kind regards, Tamboti Room team",
+        "facts_answer_question": false
+      }
+    }
+  ]
+}

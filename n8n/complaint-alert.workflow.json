@@ -1,0 +1,166 @@
+{
+  "name": "EnquireRoute - complaint alert",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 15
+            }
+          ]
+        }
+      },
+      "id": "e0000003-0001-4000-8000-000000000001",
+      "name": "Every 15 minutes",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "http://127.0.0.1:3000/api/waiting",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-Desk-Secret",
+              "value": "={{ $env.DESK_SECRET }}"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 15000
+        }
+      },
+      "id": "e0000003-0001-4000-8000-000000000002",
+      "name": "Get waiting enquiries",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        260,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "c0000000-0001-4000-8000-000000000003",
+              "leftValue": "={{ $json.items.filter(i => (i.category === 'complaint' || i.urgency === 'high') && i.age_minutes <= 20).length }}",
+              "rightValue": 0,
+              "operator": {
+                "type": "number",
+                "operation": "gt"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "e0000003-0001-4000-8000-000000000003",
+      "name": "New complaint or urgent?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        520,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.NTFY_TOPIC_URL }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Title",
+              "value": "EnquireRoute: complaint or urgent enquiry"
+            },
+            {
+              "name": "Priority",
+              "value": "urgent"
+            },
+            {
+              "name": "Tags",
+              "value": "warning"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "raw",
+        "rawContentType": "text/plain",
+        "body": "={{ $json.items.filter(i => (i.category === 'complaint' || i.urgency === 'high') && i.age_minutes <= 20).length }} new complaint or urgent enquiry(ies) in the last 20 minutes, needing your personal reply. Open EnquireRoute.",
+        "options": {
+          "timeout": 15000
+        }
+      },
+      "id": "e0000003-0001-4000-8000-000000000004",
+      "name": "Alert owner",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        780,
+        0
+      ]
+    }
+  ],
+  "connections": {
+    "Every 15 minutes": {
+      "main": [
+        [
+          {
+            "node": "Get waiting enquiries",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get waiting enquiries": {
+      "main": [
+        [
+          {
+            "node": "New complaint or urgent?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "New complaint or urgent?": {
+      "main": [
+        [
+          {
+            "node": "Alert owner",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataSuccessExecution": "none"
+  },
+  "active": false,
+  "meta": {
+    "description": "Every 15 minutes, alerts the owner when a complaint or high-urgency enquiry arrived in the last 20 minutes. Counts only, no customer text. See docs/n8n-workflows.md for the environment variables it needs."
+  }
+}

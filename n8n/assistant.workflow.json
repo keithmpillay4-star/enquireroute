@@ -1,0 +1,121 @@
+{
+  "name": "EnquireRoute - inbox assistant",
+  "nodes": [
+    {
+      "parameters": {
+        "options": {}
+      },
+      "id": "f0000001-0001-4000-8000-000000000001",
+      "name": "Ask the assistant",
+      "type": "@n8n/n8n-nodes-langchain.chatTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        0,
+        0
+      ],
+      "webhookId": "f0000001-9999-4000-8000-000000000001"
+    },
+    {
+      "parameters": {
+        "options": {
+          "maxIterations": 4,
+          "systemMessage": "You are the inbox assistant for a small business owner. Always call the inbox_status tool before answering. It returns counts and categories only: you cannot see any customer text, so never guess what an enquiry says. You cannot send, approve, edit or delete anything, and must not claim to.\n\nAnswer in at most 6 short lines of plain text: how many replies the owner's rules already drafted (still to be sent by a person from Gmail Drafts), how many are waiting and how many of those need a person, any failed Gmail drafts or overdue items, then what to open first and why. Put failed drafts first, then complaints and high urgency, then the oldest. Refer to an enquiry by its category and id number. Use only numbers the tool returned."
+        }
+      },
+      "id": "f0000001-0002-4000-8000-000000000002",
+      "name": "Inbox assistant",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 2.2,
+      "position": [
+        260,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "mode": "id",
+          "value": "claude-haiku-5-5"
+        },
+        "options": {
+          "maxTokensToSample": 600
+        }
+      },
+      "id": "f0000001-0003-4000-8000-000000000003",
+      "name": "Claude",
+      "type": "@n8n/n8n-nodes-langchain.lmChatAnthropic",
+      "typeVersion": 1.3,
+      "position": [
+        200,
+        220
+      ]
+    },
+    {
+      "parameters": {
+        "toolDescription": "Current inbox status as counts and metadata: drafted_by_rules, gmail_draft_failed, waiting, needs_person, overdue, by_category and a list of waiting items (id, category, urgency, needs_person, age in minutes). No customer text. Takes no input.",
+        "method": "GET",
+        "url": "http://127.0.0.1:3000/api/waiting",
+        "sendHeaders": true,
+        "specifyHeaders": "keypair",
+        "parametersHeaders": {
+          "values": [
+            {
+              "name": "X-Desk-Secret",
+              "valueProvider": "fieldValue",
+              "value": "={{ $env.DESK_SECRET }}"
+            }
+          ]
+        }
+      },
+      "id": "f0000001-0004-4000-8000-000000000004",
+      "name": "inbox_status",
+      "type": "@n8n/n8n-nodes-langchain.toolHttpRequest",
+      "typeVersion": 1.1,
+      "position": [
+        440,
+        220
+      ]
+    }
+  ],
+  "connections": {
+    "Ask the assistant": {
+      "main": [
+        [
+          {
+            "node": "Inbox assistant",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Claude": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Inbox assistant",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "inbox_status": {
+      "ai_tool": [
+        [
+          {
+            "node": "Inbox assistant",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataSuccessExecution": "none"
+  }
+}
