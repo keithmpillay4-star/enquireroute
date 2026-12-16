@@ -1,5 +1,7 @@
 # EnquireRoute
 
+[![CI](https://github.com/keithmpillay4-star/enquireroute/actions/workflows/ci.yml/badge.svg)](https://github.com/keithmpillay4-star/enquireroute/actions/workflows/ci.yml)
+
 EnquireRoute helps a small business clear its enquiry inbox. An AI step sorts each enquiry and drafts a reply. A person reads the draft, then approves, edits or rejects it. **Nothing is ever sent to a customer.** The app has no send step.
 
 Owners can optionally set [business rules](#business-rules-optional) so that routine replies with no doubts become Gmail drafts without that in-app step. It is off by default.
