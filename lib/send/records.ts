@@ -1,4 +1,4 @@
-import { desc, eq } from "drizzle-orm";
+import { and, desc, eq, gt, isNotNull } from "drizzle-orm";
 import type { Db } from "../../db/client";
 import { sends, type Send, type SendState } from "../../db/schema";
 
@@ -26,8 +26,19 @@ export function latestByEnquiry(db: Db): Map<number, Send> {
   return out;
 }
 
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** Automatic attempts in the last 24 hours, whatever became of them. This is what the daily caps count. */
+export function autoAttempts(db: Db, now: number): { total: number; by: Map<string, number> } {
+  const rows = db.select({ c: sends.autoCategory }).from(sends).where(and(isNotNull(sends.autoCategory), gt(sends.time, now - DAY_MS))).all();
+  const by = new Map<string, number>();
+  for (const { c } of rows) by.set(c!, (by.get(c!) ?? 0) + 1);
+  return { total: rows.length, by };
+}
+
 const ERRORS: Record<string, string> = {
   hourly_cap: "The hourly send limit was reached. Try again later",
+  paused: "Automatic sending was paused before it left",
   bad_recipient: "The sender's address cannot receive a reply",
   sign_in: "Google refused the sign-in. It may have expired or been revoked",
   sign_in_unreachable: "Google's sign-in could not be reached",
@@ -48,6 +59,6 @@ export const sendError = (code: string | null): string => ERRORS[code ?? ""] ?? 
 /** Written state. A mock send is never called sent. */
 export function sendLabel(s: Send, now?: number): string {
   const state = stateOf(s, now);
-  if (state === "sent") return s.transport === "mock" ? "Test only, no email sent" : "Sent";
+  if (state === "sent") return s.transport === "mock" ? "Test only, no email sent" : s.autoCategory ? "Sent automatically" : "Sent";
   return { sending: "Sending", failed: "Not sent", unknown: "Not confirmed" }[state];
 }

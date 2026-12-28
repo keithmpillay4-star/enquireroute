@@ -5,6 +5,7 @@ import { ConfigError, getConfig, type AiConfig } from "../config";
 import type { Db } from "../db/client";
 import { insertAiCall } from "../db/queries";
 import { loadBusinessMd } from "../lib/business-facts";
+import { knowledgeFor } from "../lib/knowledge";
 import { mockTriage } from "./mock";
 import { buildSystemPrompt, buildUserMessage, type EnquiryInput } from "./prompt";
 import { triageResultSchema, type TriageResult } from "./schema";
@@ -68,13 +69,35 @@ export function estimateCostUsd(
   return (inputTokens * cfg.priceInPerMTok + outputTokens * cfg.priceOutPerMTok) / 1_000_000;
 }
 
-function realSdk(apiKey: string): AiSdk {
+export function realSdk(apiKey: string): AiSdk {
   const client = new Anthropic({ apiKey });
   return { messages: { create: (params, options) => client.messages.create(params, options) } };
 }
 
-function classify(err: unknown, timedOut: boolean): { code: ErrorCode; message: string } {
-  if (timedOut || err instanceof APIConnectionTimeoutError) {
+class DeadlineError extends Error {}
+
+/** One model call with our own timer as well as the SDK's, so a hung transport cannot block forever. */
+export async function createWithDeadline(sdk: AiSdk, params: MessageCreateParamsNonStreaming, cfg: Pick<AiConfig, "timeoutMs" | "maxRetries">): Promise<Message> {
+  const controller = new AbortController();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const deadline = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => {
+      controller.abort();
+      reject(new DeadlineError("deadline"));
+    }, overallDeadlineMs(cfg));
+  });
+  try {
+    return await Promise.race([
+      sdk.messages.create(params, { timeout: cfg.timeoutMs, maxRetries: cfg.maxRetries, signal: controller.signal }),
+      deadline,
+    ]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+function classify(err: unknown): { code: ErrorCode; message: string } {
+  if (err instanceof DeadlineError || err instanceof APIConnectionTimeoutError) {
     return { code: "timeout", message: "The AI call timed out" };
   }
   if (err instanceof APIUserAbortError) return { code: "unexpected", message: "The AI call was aborted" };
@@ -138,38 +161,22 @@ export async function triage(input: EnquiryInput, opts: TriageOptions): Promise<
     if (!sdk) return fail("no_key", "AI_MODE=real needs ANTHROPIC_API_KEY");
 
     const format = zodOutputFormat(triageResultSchema);
+    const facts = opts.businessFacts ?? loadBusinessMd();
     const params: MessageCreateParamsNonStreaming = {
       model: cfg.model,
       max_tokens: cfg.maxTokens,
-      system: buildSystemPrompt(opts.businessFacts ?? loadBusinessMd()),
+      system: buildSystemPrompt(facts, knowledgeFor(facts, input)),
       messages: [{ role: "user", content: buildUserMessage(input) }],
       output_config: { format },
       // No tools: the model can only return text.
     };
 
-    // Our own timer as well as the SDK's, so a hung transport cannot block forever.
-    const controller = new AbortController();
-    let timedOut = false;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const deadline = new Promise<never>((_, reject) => {
-      timer = setTimeout(() => {
-        timedOut = true;
-        controller.abort();
-        reject(new Error("deadline"));
-      }, overallDeadlineMs(cfg!));
-    });
-
     let message: Message;
     try {
-      message = await Promise.race([
-        sdk.messages.create(params, { timeout: cfg.timeoutMs, maxRetries: cfg.maxRetries, signal: controller.signal }),
-        deadline,
-      ]);
+      message = await createWithDeadline(sdk, params, cfg);
     } catch (e) {
-      const { code, message: msg } = classify(e, timedOut);
+      const { code, message: msg } = classify(e);
       return fail(code, msg);
-    } finally {
-      clearTimeout(timer);
     }
 
     const tokens = { in: message.usage?.input_tokens ?? 0, out: message.usage?.output_tokens ?? 0 };

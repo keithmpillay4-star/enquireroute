@@ -126,7 +126,7 @@ describe("POST /api/triage", () => {
     const json = await res.json();
     expect(Object.keys(json).sort()).toEqual(["category", "id", "needs_person", "reason_count", "status", "urgency"]);
     // Not a recorded sample, so the demo fallback cannot know the answer and asks for a person.
-    expect(json).toMatchObject({ status: "waiting", category: "general", needs_person: true });
+    expect(json).toMatchObject({ status: "waiting", category: "opening_hours", needs_person: true });
     expect(JSON.stringify(json)).not.toContain(good.body);
     expect(count()).toBe(before + 1);
   });

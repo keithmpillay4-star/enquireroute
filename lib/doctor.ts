@@ -6,7 +6,7 @@ import { MIN_SECRET_LENGTH, PLACEHOLDER_SECRET, usableSecret } from "./desk-secr
 import { authEnabled, extraHosts } from "./session-config";
 import { profileFrom } from "./profile";
 import { retentionDays } from "./retention";
-import { sendStatus } from "../config";
+import { autoStatus, sendStatus } from "../config";
 
 export type Level = "ok" | "warn" | "fail";
 export type Finding = { level: Level; text: string };
@@ -23,7 +23,7 @@ export type DoctorInput = {
   n8nReachable: boolean | null;
 };
 
-const REQUIRED_TABLES = ["enquiries", "ai_calls", "sessions", "login_attempts", "users", "sends"];
+const REQUIRED_TABLES = ["enquiries", "ai_calls", "sessions", "login_attempts", "users", "sends", "shadow", "auto_switches"];
 
 export function diagnose(i: DoctorInput): Finding[] {
   const out: Finding[] = [];
@@ -89,6 +89,11 @@ export function diagnose(i: DoctorInput): Finding[] {
   else if (!sending.on) add("ok", "Sending is off: approved replies are not sent from the app.");
   else if (sending.config.mode === "mock") add("ok", "SEND_MODE is mock: approving records a test send. No email leaves.");
   else add("warn", `SEND_MODE is gmail: approving a reply emails the customer, at most ${sending.config.maxPerHour} an hour.`);
+
+  const auto = autoStatus(e);
+  if (auto.problem) add("fail", `${auto.problem}. Until then automatic sending is off.`);
+  else if (!auto.on) add("ok", "Automatic sending is off: a person approves every reply.");
+  else add("warn", `AUTO_SEND is on: a category you switch on in the app is answered with no person, at most ${auto.config.maxPerCategoryPerDay} a day each and ${auto.config.maxPerDay} in all.`);
 
   const days = retentionDays(e);
   if (days > 0) add("ok", `Enquiries are deleted after ${days} days.`);

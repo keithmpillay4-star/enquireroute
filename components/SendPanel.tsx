@@ -63,7 +63,7 @@ export function SendPanel({
   return (
     <section aria-label="Sending" data-send-state={state} className={`${note} ${bad ? "border-danger" : "border-accent"}`}>
       <p role={bad ? "alert" : undefined} className={`font-medium ${bad ? "text-danger" : ""}`}>
-        {state === "sent" ? (last.label === "Sent" ? HEADING.sent : last.label) : HEADING[state]}
+        {state === "sent" ? (last.label.startsWith("Sent") ? (last.label === "Sent" ? HEADING.sent : "Reply sent automatically, with no person") : last.label) : HEADING[state]}
       </p>
       {last.error ? <p className="mt-1">{last.error}.</p> : null}
       {state === "failed" ? <p className="mt-1">The reply is approved but has not gone out.</p> : null}

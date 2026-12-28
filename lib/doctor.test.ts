@@ -7,7 +7,7 @@ const base = (over: Partial<DoctorInput> = {}, env: Record<string, string> = {})
   nodeVersion: "v22.20.0",
   envLocalExists: true,
   businessFile: "---\nname: Acme\n---\nFacts",
-  dbTables: ["enquiries", "ai_calls", "sessions", "login_attempts", "users", "sends"],
+  dbTables: ["enquiries", "ai_calls", "sessions", "login_attempts", "users", "sends", "shadow", "auto_switches"],
   n8nReachable: null,
   ...over,
 });
@@ -33,7 +33,7 @@ describe("doctor", () => {
   });
   it("fails when the database is missing or not migrated", () => {
     expect(exitCode(diagnose(base({ dbTables: null })))).toBe(1);
-    expect(text(base({ dbTables: ["enquiries"] }))).toMatch(/missing: ai_calls, sessions, login_attempts, users, sends/);
+    expect(text(base({ dbTables: ["enquiries"] }))).toMatch(/missing: ai_calls, sessions, login_attempts, users, sends, shadow, auto_switches/);
   });
   it("fails when ALLOWED_HOSTS is set without a password, and warns without secure cookies", () => {
     expect(exitCode(diagnose(base({}, { ALLOWED_HOSTS: "desk.example.com" })))).toBe(1);

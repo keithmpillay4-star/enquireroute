@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { getDb } from "../../../db/client";
 import { getEnquiry } from "../../../db/queries";
 import { loadBusinessMd } from "../../../lib/business-facts";
+import { markWrong } from "../../../lib/auto-record";
 import { setOutcome, updateDetails } from "../../../lib/cases";
 import {
   approveEnquiry,
@@ -108,10 +109,10 @@ export async function approveAction(id: string, _prev: FormState, form: FormData
 }
 
 export async function editAction(id: string, _prev: FormState, form: FormData): Promise<FormState> {
-  if (isSend(form)) return approveBySending(id, form, { kind: "edit", text: text(form, "finalReply") });
+  if (isSend(form)) return approveBySending(id, form, { kind: "edit", text: text(form, "finalReply"), wordingOnly: text(form, "wordingOnly") === "yes" });
   return guarded(id, async (by) => {
     const db = getDb();
-    const result = editThenApprove(db, id, text(form, "finalReply"), { openedAt: text(form, "openedAt"), by });
+    const result = editThenApprove(db, id, text(form, "finalReply"), { openedAt: text(form, "openedAt"), by, wordingOnly: text(form, "wordingOnly") === "yes" });
     return { result, notice: result.ok ? await afterApproval(db, id) : undefined };
   });
 }
@@ -180,6 +181,23 @@ export async function retrySendAction(id: string, _prev: FormState, form: FormDa
   }
   if (!result.ok) return { error: result.error };
   return backToEnquiry(id);
+}
+
+/** The reply went out and was wrong: its category stops sending automatically at once. */
+export async function markWrongAction(id: string, _prev: FormState, _form: FormData): Promise<FormState> {
+  void _form;
+  const by = await requireOwner();
+  let result: ActionResult;
+  try {
+    result = markWrong(getDb(), id, { by });
+  } catch {
+    console.error("marking a reply wrong failed: storage error");
+    return { error: SAVE_FAILED };
+  }
+  if (!result.ok) return { error: result.error };
+  revalidatePath("/auto");
+  revalidatePath(`/enquiry/${parseId(id)}`);
+  return { error: null };
 }
 
 export async function clearFlagsAction(id: string, _prev: FormState, form: FormData): Promise<FormState> {

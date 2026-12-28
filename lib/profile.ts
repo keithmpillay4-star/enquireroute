@@ -69,7 +69,7 @@ export function profileFrom(text: string): Profile {
     itemWords: wordList(front.item_words).length ? wordList(front.item_words) : DEFAULT_ITEM_WORDS,
     unlistedPriceWords: wordList(front.unlisted_price_words),
     extraFlagWords: wordList(front.always_flag),
-    autoDraft: wordList(process.env.AUTO_DRAFT ?? front.auto_draft),
+    autoDraft: wordList((process.env.AUTO_DRAFT ?? front.auto_draft)?.replaceAll("_", " ")).map((w) => w.replace(/[ -]+/g, "_")),
     quote: {
       latestEnd: /^\d{2}:\d{2}$/.test(front.quote_latest_end ?? "") ? front.quote_latest_end : undefined,
       holdWords: wordList(front.quote_hold_words),

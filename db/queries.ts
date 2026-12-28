@@ -1,11 +1,13 @@
 import { createHash } from "node:crypto";
 import { and, desc, eq, lt, sql } from "drizzle-orm";
+import { AUTO_DECIDER, AUTO_SENDER } from "../lib/deciders";
 import { MAX_REVIEW_SECONDS } from "../lib/limits";
 import type { Db } from "./client";
 import {
   aiCalls,
   enquiries,
   seenMail,
+  shadow,
   STATUSES,
   type AiCall,
   type Enquiry,
@@ -59,7 +61,8 @@ export function counts(db: Db): Counts {
 
 export type Decision =
   | { action: "approve" }
-  | { action: "edit"; finalReply: string }
+  /** wordingOnly: the person says the draft was right and only its wording changed. */
+  | { action: "edit"; finalReply: string; wordingOnly?: boolean }
   | { action: "reject"; reason: string };
 
 /**
@@ -109,14 +112,34 @@ export function decide(
       changes = { ...base, status: "rejected", rejectReason: decision.reason.trim() };
       break;
   }
-  const updated = db
-    .update(enquiries)
-    .set(changes)
-    .where(and(eq(enquiries.id, id), eq(enquiries.status, "waiting")))
-    .returning()
-    .get();
-  if (!updated) throw new Error(`Enquiry ${id} was already decided by someone else`);
-  return updated;
+  return db.transaction(() => {
+    const updated = db
+      .update(enquiries)
+      .set(changes)
+      .where(and(eq(enquiries.id, id), eq(enquiries.status, "waiting")))
+      .returning()
+      .get();
+    if (!updated) throw new Error(`Enquiry ${id} was already decided by someone else`);
+    recordShadow(db, updated, decision, now);
+    return updated;
+  });
+}
+
+/** Shadow mode: note what happened to a reply that would have been sent without a person. */
+function recordShadow(db: Db, row: Enquiry, decision: Decision, now: number): void {
+  if (row.autoHeld?.length !== 0 || !row.autoBasis || !row.category) return;
+  // Only a named person's reading is evidence. The drafting rules read nothing.
+  if (!row.decidedBy || row.decidedBy === AUTO_DECIDER) return;
+  const same = row.finalReply?.trim() === row.draft?.trim();
+  const outcome =
+    row.decidedBy === AUTO_SENDER ? "automatic"
+    : decision.action === "reject" ? "rejected"
+    : decision.action === "approve" || same ? "unchanged"
+    : decision.wordingOnly ? "wording"
+    : "wrong";
+  db.insert(shadow)
+    .values({ enquiryId: row.id, time: now, category: row.category, basis: row.autoBasis, outcome, by: row.decidedBy })
+    .run();
 }
 
 export function setDraftHandoff(db: Db, id: number, value: "ok" | "failed"): void {
@@ -164,6 +187,9 @@ export type TriageFields = {
   draft: string | null;
   needsPerson: boolean;
   reasons: string[];
+  sources?: Enquiry["sources"];
+  autoHeld?: string[] | null;
+  autoBasis?: string | null;
 };
 
 /** Store the triage outcome on an existing enquiry. Returns the updated row, or undefined if the id is unknown. */

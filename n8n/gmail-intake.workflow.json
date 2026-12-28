@@ -58,7 +58,7 @@
         },
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify({ sender: $json.from?.value?.[0]?.address || 'unknown-sender@example.invalid', subject: ($json.subject || '').slice(0, 300), body: ($json.text || $json.subject || '(empty email)').slice(0, 10000), source_id: $json.id || '', thread_id: $json.threadId || '', message_id: $json.messageId || '' }) }}",
+        "jsonBody": "={{ JSON.stringify({ sender: $json.from?.value?.[0]?.address || 'unknown-sender@example.invalid', subject: ($json.subject || '').slice(0, 300), body: ($json.text || $json.subject || '(empty email)').slice(0, 10000), source_id: $json.id || '', thread_id: $json.threadId || '', message_id: $json.messageId || '', headers: Object.fromEntries(['authentication-results', 'auto-submitted', 'content-type', 'feedback-id', 'in-reply-to', 'list-id', 'list-post', 'list-unsubscribe', 'precedence', 'references', 'reply-to', 'return-path', 'x-auto-response-suppress', 'x-autoreply', 'x-autorespond', 'x-failed-recipients'].filter((k) => $json.headers?.[k]).map((k) => [k, String($json.headers[k]).slice(0, 2000)])) }) }}",
         "options": {
           "timeout": 60000
         }

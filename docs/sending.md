@@ -8,7 +8,7 @@ Off by default. With it on, **approving a reply sends it.** The approve button s
 
 | | |
 |---|---|
-| Who can send | A signed-in reviewer, by approving one reply. Not the AI, not `auto_draft` rules, not a webhook, not n8n. |
+| Who can send | A signed-in reviewer, by approving one reply. Not `auto_draft` rules, not n8n. The one exception is [automatic sending](automatic-sending.md), a separate setting that is off by default. |
 | What is sent | The exact text on the page, or your edited text. If anything changed after you opened the page, it refuses and asks you to reload. |
 | To whom | The address the enquiry came from. Nothing in the browser can change it. |
 | How often | Once per enquiry. At most `SEND_MAX_PER_HOUR` (default 10) in any 60 minutes. |

@@ -1,6 +1,8 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { MAIL_HEADERS } from "../lib/mail-check";
+import { enquiryBodySchema } from "../lib/triage-service";
 
 type Node = { name: string; type: string; parameters: Record<string, unknown>; credentials?: unknown };
 type Workflow = { nodes: Node[]; connections: Record<string, unknown> };
@@ -76,6 +78,12 @@ describe("n8n workflow exports", () => {
     const http = load("intake.workflow.json").nodes.find((n) => n.type === "n8n-nodes-base.httpRequest")!;
     expect(http.parameters.url).toBe("http://127.0.0.1:3000/api/triage");
     expect(http.parameters.method).toBe("POST");
+  });
+
+  it("the web form passes on no mail ids or headers, so its typed address can never count as verified", () => {
+    const http = load("intake.workflow.json").nodes.find((n) => n.type === "n8n-nodes-base.httpRequest")!;
+    expect(String(http.parameters.jsonBody)).toContain("sender");
+    expect(String(http.parameters.jsonBody)).not.toMatch(/source_id|thread_id|message_id|headers/);
   });
 
   it("approval checks the header before the Gmail node", () => {
@@ -216,6 +224,19 @@ describe("Gmail intake workflow", () => {
     expect(w.nodes[2].parameters.url).toBe("http://127.0.0.1:3000/api/triage");
   });
 
+  it("passes on the headers that tell a person from a machine, and nothing else from them", () => {
+    // Run the workflow's own expression on a message shaped like n8n's Gmail output.
+    const code = String(w.nodes[2].parameters.jsonBody).replace(/^=\{\{/, "").replace(/\}\}$/, "");
+    const evaluate = (json: unknown) => JSON.parse(new Function("$json", `return ${code}`)(json));
+    const lines = Object.fromEntries([...MAIL_HEADERS, "received", "x-secret"].map((h) => [h, `${h}: ${"v".repeat(3000)}`]));
+    const out = evaluate({ id: "1", threadId: "2", messageId: "<3@x>", subject: "s", text: "t", from: { value: [{ address: "a@example.com" }] }, headers: lines });
+    expect(Object.keys(out.headers).sort()).toEqual([...MAIL_HEADERS].sort());
+    expect(out.headers["reply-to"]).toHaveLength(2000);
+    expect(enquiryBodySchema.parse(out).headers).toEqual(out.headers);
+    // No headers at all still gives a valid request.
+    expect(enquiryBodySchema.parse(evaluate({ subject: "s", text: "t", from: { value: [{ address: "a@example.com" }] } })).headers).toEqual({});
+  });
+
   it("only reads the mailbox: no send, mark, label or delete, and no credentials", () => {
     expect(w.nodes[1].parameters).toMatchObject({ resource: "message", operation: "getAll" });
     expect(text).not.toMatch(/"credentials"/);
@@ -263,7 +284,7 @@ describe("quote follow-up workflow", () => {
 
 /**
  * The app can send an approved reply when its owner turns that on (lib/send). n8n never may: sending
- * belongs behind a signed-in person's click, and a workflow has no such person. This is an allow list
+ * belongs behind a signed-in person's click or the app's own gates, and a workflow has neither. This is an allow list
  * over every file in the folder, so a new workflow or an unknown node type fails until someone looks at it.
  */
 const ALLOWED_TYPES = new Set([

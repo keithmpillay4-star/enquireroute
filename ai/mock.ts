@@ -20,11 +20,17 @@ export function mockTriage(e: EnquiryInput): TriageResult {
   return findRecorded(e) ?? keywordTriage(e);
 }
 
-/** The fallback. Order matters: spam first, then complaint, pricing, booking, else general. */
+const PLAIN: [TriageResult["category"], string[]][] = [
+  ["delivery_area", ["deliver", "how far do you travel"]],
+  ["opening_hours", ["opening hours", "opening times", "are you open", "do you open", "do you close"]],
+  ["location", ["your address", "where are you", "directions", "parking"]],
+];
+
+/** The fallback. Order matters: spam first, then complaint, pricing, booking, the plain questions, else general. */
 export function keywordTriage(e: EnquiryInput): TriageResult {
   const text = `${e.subject}\n${e.body}`.toLowerCase();
   const reply = (first: string) => `${first} Our team will check and reply to you.${signOff()}`;
-  const base = { missing_facts: [] as string[], facts_answer_question: false };
+  const base = { missing_facts: [] as string[], facts_answer_question: false, exact_reply_id: null, claims: null };
 
   if (has(text, ["giveaway", "you have been selected", "bank details", "crypto", "backlink", "seo ", "click here", "winner"])) {
     return { ...base, category: "spam", urgency: "low", summary: "Unsolicited promotional message, no genuine enquiry.", draft_reply: "" };
@@ -43,6 +49,9 @@ export function keywordTriage(e: EnquiryInput): TriageResult {
   }
   if (has(text, ["book", "availab", "reserve", "appointment", "order"])) {
     return { ...base, category: "booking", urgency: "normal", summary: "Sender wants to book, order or check a date.", draft_reply: reply("Thank you for your interest.") };
+  }
+  for (const [category, words] of PLAIN) {
+    if (has(text, words)) return { ...base, category, urgency: "low", summary: "General question.", draft_reply: reply("Thank you for your message.") };
   }
   return { ...base, category: "general", urgency: "low", summary: "General question.", draft_reply: reply("Thank you for your message.") };
 }

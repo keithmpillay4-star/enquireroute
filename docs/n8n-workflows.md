@@ -4,7 +4,7 @@ EnquireRoute ships nine importable n8n workflows in `n8n/`. The promise they all
 
 > **No workflow ever sends to a customer, and no shipped workflow holds a credential that can send email.**
 
-The app itself can send a reply when a signed-in person approves it, if its owner turned that on ([sending](sending.md)). That happens in the app, never in n8n. With it on, a reply a person approves is sent and the approval workflow is not called for it; replies approved by your `auto_draft` rules still become drafts through it.
+The app itself can send a reply when a signed-in person approves it, if its owner turned that on ([sending](sending.md)). It can also answer some plain questions with no person if the owner turned on [automatic sending](automatic-sending.md). Both happen in the app, never in n8n. With it on, a reply a person approves is sent and the approval workflow is not called for it; replies approved by your `auto_draft` rules still become drafts through it.
 
 A test (`n8n/workflows.test.ts`) fails if any workflow gains a Gmail send or reply, an SMTP, mail or IMAP node, a node type or address the shipped workflows do not use, a credentials block, or a literal secret. Owner notices go to a channel that cannot reach customers, and carry **counts only, never customer text**.
 

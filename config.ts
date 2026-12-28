@@ -118,6 +118,46 @@ export function getSendConfig(env: Record<string, string | undefined> = process.
   return { mode, maxPerHour, gmail: { clientId, clientSecret, refreshToken } };
 }
 
+export type AutoConfig = {
+  /** Replies a person must have checked, with none wrong, before a category can be switched on. */
+  minSample: number;
+  maxPerDay: number;
+  maxPerCategoryPerDay: number;
+};
+export const DEFAULT_AUTO: AutoConfig = { minSample: 100, maxPerDay: 10, maxPerCategoryPerDay: 5 };
+/** Below this a clean record says very little, and above these caps a mistake reaches too many people. */
+export const AUTO_MIN_SAMPLE_FLOOR = 30;
+export const AUTO_PER_DAY_LIMIT = 50;
+
+export type AutoStatus = { on: boolean; config: AutoConfig; problem: string | null };
+
+/**
+ * Sending with no person. Off unless AUTO_SEND=on, and then only with real Gmail sending and a real model.
+ * This is the outer switch: each category still has its own, in the app, which stays locked until its
+ * record is good enough. Never throws: a bad setting means off, and says why.
+ */
+export function autoStatus(env: Record<string, string | undefined> = process.env): AutoStatus {
+  const off = (problem: string | null, config = DEFAULT_AUTO): AutoStatus => ({ on: false, config, problem });
+  try {
+    const config = {
+      minSample: num(env, "AUTO_SEND_MIN_SAMPLE", DEFAULT_AUTO.minSample, "positive-int"),
+      maxPerDay: num(env, "AUTO_SEND_MAX_PER_DAY", DEFAULT_AUTO.maxPerDay, "positive-int"),
+      maxPerCategoryPerDay: num(env, "AUTO_SEND_MAX_PER_CATEGORY_PER_DAY", DEFAULT_AUTO.maxPerCategoryPerDay, "positive-int"),
+    };
+    if (config.minSample < AUTO_MIN_SAMPLE_FLOOR) return off(`AUTO_SEND_MIN_SAMPLE must be ${AUTO_MIN_SAMPLE_FLOOR} or more`);
+    if (config.maxPerDay > AUTO_PER_DAY_LIMIT || config.maxPerCategoryPerDay > AUTO_PER_DAY_LIMIT) return off(`The automatic sending caps must be ${AUTO_PER_DAY_LIMIT} a day or less`);
+    const mode = (env.AUTO_SEND ?? "").trim().toLowerCase() || "off";
+    if (mode === "off") return off(null, config);
+    if (mode !== "on") return off('AUTO_SEND must be "on" or "off"', config);
+    const sending = getSendConfig(env);
+    // getSendConfig already refuses gmail in demo mode. Checked again here because no person would notice.
+    if (sending.mode !== "gmail" || getConfig(env).mode !== "real") return off("AUTO_SEND needs SEND_MODE=gmail and AI_MODE=real", config);
+    return { on: true, config, problem: null };
+  } catch (e) {
+    return off(e instanceof ConfigError ? e.message : "The automatic sending settings could not be read");
+  }
+}
+
 export type SendStatus =
   | { on: true; config: Exclude<SendConfig, { mode: "off" }>; problem: null }
   /** `problem` says why sending was asked for but is not available. */

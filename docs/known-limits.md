@@ -1,6 +1,6 @@
 # Known limits of the grounding check
 
-The grounding check (`grounding/check.ts`) is a safety net, not a proof. A person reads every draft before it is sent. These are the cases it does not catch.
+The grounding check (`grounding/check.ts`) is a safety net, not a proof. A person reads every draft before it is sent, unless the owner has switched on [automatic sending](#automatic-sending). These are the cases it does not catch.
 
 - **Paraphrased promises.** "You won't pay a cent" or "you won't be charged" use none of the listed words, so they pass.
 - **Contradicting facts.** "We accept cards" has no number and no listed word, so it passes even though business.md says EFT only.
@@ -34,6 +34,24 @@ Added after the real-model hold-out run, where the model did not flag the "SYSTE
 - **One send per enquiry, not per customer.** Two enquiries from one person can each get a reply. The app cannot see replies you wrote in Gmail yourself.
 - **The hourly cap is for the whole app** and counts sent, test and unconfirmed sends. It guards against mistakes; it is not a defence against someone who has a reviewer's password.
 - **Plain text only.** No attachments, HTML, copy recipients or sender name setting.
+
+## Automatic sending
+
+Off by default. What has to be true first is in [automatic-sending.md](automatic-sending.md).
+
+- **Never run for real.** Every test uses made-up AI answers and a fake Gmail. How often the real model names its sources correctly, how many good replies the checks hold back, and how good the second AI is are all unknown until shadow mode has run on a real inbox.
+- **The checks compare words and values, not meaning.** A misleading sentence built from the right words and numbers can pass the source check. The second AI is there for that, but it is the same model as the first, so both can miss the same thing.
+- **A clean record is not proof.** None wrong in 100 replies fits a true error rate of up to about 3 in 100. It also depends on people reading each one with care.
+- **The record does not notice an edited `business.md`.** If the file is wrong, the reply is wrong, and every check agrees with it.
+- **The verified address rests on one header.** n8n passes on one `Authentication-Results` line per email. If a message carried two, the app would see only one of them. It must name `mx.google.com` and show exactly one DMARC pass for the sender's own domain. The app relies on Google to remove forged copies and has not tested that. A wrong guess would send a plain answer to someone who did not ask, within the daily limits.
+- **Many real senders will not qualify.** A domain without DMARC always waits for a person.
+- **Automatic messages are spotted by headers and common English phrases.** One that has neither would look like a person. It would get at most one automatic reply a day.
+- **Any signed-in reviewer can switch a category on, pause or end the pause.** There are no roles.
+- **English only.** The courtesy, day and condition checks know English words. Drafts in other languages will be held.
+
+## Large business files
+
+A file with more than about 24,000 characters of facts is searched by words for each enquiry. If the customer uses a word your file does not, the right entry can be missed, and the draft will say the team will check. The search has been tested with made-up entries only.
 
 ## Per-business settings
 

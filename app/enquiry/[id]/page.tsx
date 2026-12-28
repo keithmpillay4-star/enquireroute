@@ -14,8 +14,11 @@ import { QuoteCard } from "../../../components/QuoteCard";
 import { loadBusinessMd } from "../../../lib/business-facts";
 import { caseView } from "../../../lib/cases";
 import { Letter } from "../../../components/Letter";
-import { approveAction, deleteAction, editAction, rejectAction, retryDraftAction, approveSuggestionAction, updateDetailsAction, outcomeAction, clearFlagsAction, retrySendAction } from "./actions";
+import { approveAction, deleteAction, editAction, rejectAction, retryDraftAction, approveSuggestionAction, updateDetailsAction, outcomeAction, clearFlagsAction, retrySendAction, markWrongAction } from "./actions";
 import { sendStatus } from "../../../config";
+import { shadowOutcome } from "../../../lib/auto-record";
+import { parseKnowledge } from "../../../lib/knowledge";
+import { ShadowNote, SourceList } from "../../../components/AutoNotes";
 import { ClearChecks, SendPanel } from "../../../components/SendPanel";
 import { replySubject } from "../../../lib/after-approval";
 import { flagsCleared, flagsKey, flagsOn, shownKey } from "../../../lib/send/flags";
@@ -43,6 +46,15 @@ async function Detail({ params }: { params: Promise<{ id: string }> }) {
     if (e.category === "pricing" || e.category === "booking") quote = caseView(getDb(), e.caseId, loadBusinessMd(), profile);
   } catch {
     // No business file: the page still works without a quote.
+  }
+  let entries = new Map<string, string>();
+  if (e.sources?.length) {
+    try {
+      const k = parseKnowledge(loadBusinessMd());
+      entries = new Map([...k.entries, ...k.exact].map((x) => [x.id, x.text]));
+    } catch {
+      // The ids are still shown.
+    }
   }
   const sending = sendStatus();
   let flags: string[] = [];
@@ -139,6 +151,7 @@ async function Detail({ params }: { params: Promise<{ id: string }> }) {
                     <div className="mt-3 whitespace-pre-wrap break-words font-serif text-base leading-7 text-ink-2" data-field="draft">{original}</div>
                   </details>
                 ) : null}
+                {e.sources?.length ? <SourceList sources={e.sources} entries={entries} /> : null}
               </>
             )}
           </section>
@@ -180,7 +193,7 @@ async function Detail({ params }: { params: Promise<{ id: string }> }) {
             </form>
           ) : null}
 
-          {attempts.length > 0 ? (
+          {attempts.length > 0 && !waiting ? (
             <SendPanel
               state={stateOf(attempts[0])}
               attempts={attempts.map((s) => ({
@@ -203,6 +216,8 @@ async function Detail({ params }: { params: Promise<{ id: string }> }) {
             <p role="note" className={`${note} border-warn`}>Sending is off: {sending.problem}. Approving will not send the reply.</p>
           ) : null}
 
+          {e.autoHeld ? <ShadowNote held={e.autoHeld} waiting={waiting} outcome={shadowOutcome(getDb(), e.id)} markWrong={decided ? markWrongAction.bind(null, String(e.id)) : null} /> : null}
+
           {waiting ? (
             <section aria-label="Decide">
               <h3 className="mb-3 text-sm font-medium">Your decision</h3>
@@ -217,6 +232,7 @@ async function Detail({ params }: { params: Promise<{ id: string }> }) {
                 draft={e.proposal ?? e.draft ?? ""}
                 canApprove={Boolean(e.draft?.trim())}
                 suggested={Boolean(e.proposal)}
+                shadow={e.autoHeld?.length === 0}
                 send={send}
               />
             </section>

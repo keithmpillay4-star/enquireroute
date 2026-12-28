@@ -26,6 +26,10 @@ export function findRecorded(
   if (env.MOCK_REPLAY === "0" || business !== recorded.business) return null;
   const hit = (recorded.answers as { key: string; result: unknown }[]).find((a) => a.key === recordingKey(e));
   if (!hit) return null;
-  const parsed = triageResultSchema.safeParse(hit.result);
-  return parsed.success ? parsed.data : null;
+  const now = triageResultSchema.safeParse(hit.result);
+  if (now.success) return now.data;
+  // Recorded before sources, exact replies and the three plain categories existed. The answer is shown as it
+  // was given, "general" and all, and says that it has no sources rather than being given some by hand.
+  const before = triageResultSchema.omit({ claims: true, exact_reply_id: true }).safeParse(hit.result);
+  return before.success ? { ...before.data, exact_reply_id: null, claims: null } : null;
 }

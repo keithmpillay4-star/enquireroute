@@ -3,7 +3,10 @@ import { dirname, join, relative, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
 const root = resolve(__dirname, "..", "..");
-const SENDERS = ["lib/send/service.ts", "lib/send/gmail.ts"];
+/** service.ts: a person approved it. auto.ts: every automatic gate was open. dispatch.ts and gmail.ts do what those two say. */
+const SENDERS = ["lib/send/service.ts", "lib/send/auto.ts", "lib/send/dispatch.ts", "lib/send/gmail.ts"];
+/** The one route where automatic sending is connected. */
+const INTAKE = "app/api/triage/route.ts";
 const name = (f: string) => relative(root, f).replaceAll("\\", "/");
 
 function imports(file: string): string[] {
@@ -31,11 +34,15 @@ function reach(file: string): Set<string> {
 const files = (pattern: string) =>
   (globSync(pattern, { cwd: root }) as string[]).map((f) => f.replaceAll("\\", "/")).filter((f) => !f.includes(".test."));
 
-describe("only the review page's actions can reach the code that sends", () => {
-  it("no API route, script, AI module, start-up hook or automatic path imports it, directly or not", () => {
+const everything = () => [...files("app/**/*.{ts,tsx}"), ...files("lib/**/*.ts"), ...files("components/*.tsx"), ...files("db/*.ts"), ...files("ai/*.ts"), ...files("grounding/*.ts"), ...files("scripts/*.ts"), "config.ts", "instrumentation.ts", "proxy.ts"];
+const importersOf = (target: string) => everything().filter((f) => imports(resolve(root, f)).some((i) => name(i) === target)).sort();
+
+describe("there are two ways to send: a person's approval, and the gated automatic path", () => {
+  it("no other API route, script, AI module, start-up hook or automatic path reaches any sending code, directly or not", () => {
     const starts = [
-      ...files("app/api/**/*.ts"), ...files("scripts/*.ts"), ...files("ai/*.ts"),
-      "instrumentation.ts", "proxy.ts", "app/actions.ts", "lib/triage-service.ts", "lib/agent.ts",
+      ...files("app/api/**/*.ts").filter((f) => f !== INTAKE), ...files("scripts/*.ts"), ...files("ai/*.ts"),
+      "instrumentation.ts", "proxy.ts", "app/actions.ts", "app/auto/actions.ts", "app/auto/page.tsx", "app/page.tsx",
+      "lib/triage-service.ts", "lib/agent.ts", "lib/shopify.ts", "lib/auto-record.ts", "lib/auto-gates.ts",
       "lib/followups.ts", "lib/after-approval.ts", "lib/auto-draft.ts",
     ];
     expect(files("app/api/**/route.ts").length).toBeGreaterThan(5);
@@ -43,11 +50,23 @@ describe("only the review page's actions can reach the code that sends", () => {
     for (const s of starts) for (const bad of SENDERS) expect([...reach(s)], s).not.toContain(bad);
   });
 
-  it("the walk itself works: the review actions do reach it, and nothing else imports it", () => {
-    expect([...reach("app/enquiry/[id]/actions.ts")]).toEqual(expect.arrayContaining(SENDERS));
-    const direct = [...files("app/**/*.{ts,tsx}"), ...files("lib/**/*.ts"), ...files("components/*.tsx"), ...files("db/*.ts"), "config.ts"]
-      .filter((f) => imports(resolve(root, f)).some((i) => SENDERS.includes(name(i))));
-    expect(direct.sort()).toEqual(["app/enquiry/[id]/actions.ts", "lib/send/service.ts"]);
+  it("the intake route reaches the gated path only, never a person's approval", () => {
+    const got = reach(INTAKE);
+    expect(got.has("lib/send/auto.ts")).toBe(true);
+    expect(got.has("lib/send/service.ts")).toBe(false);
+  });
+
+  it("the review actions reach a person's approval only, never the gated path", () => {
+    const got = reach("app/enquiry/[id]/actions.ts");
+    expect(got.has("lib/send/service.ts")).toBe(true);
+    expect(got.has("lib/send/auto.ts")).toBe(false);
+  });
+
+  it("each sending file has exactly the importers it should", () => {
+    expect(importersOf("lib/send/service.ts")).toEqual(["app/enquiry/[id]/actions.ts"]);
+    expect(importersOf("lib/send/auto.ts")).toEqual([INTAKE]);
+    expect(importersOf("lib/send/dispatch.ts")).toEqual(["lib/send/auto.ts", "lib/send/service.ts"]);
+    expect(importersOf("lib/send/gmail.ts")).toEqual(["lib/send/dispatch.ts"]);
   });
 
   it("no other file names Gmail's send address or an SMTP library", () => {

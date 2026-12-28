@@ -1,6 +1,6 @@
 # Contributing
 
-Thanks for helping. EnquireRoute is a small project with one strict rule: **nothing reaches a customer unless a signed-in person approved that exact reply.** Sending is off by default; with it off, approved replies only become Gmail drafts. Changes that break that rule will not be merged.
+Thanks for helping. EnquireRoute is a small project with one strict rule: **nothing reaches a customer unless a signed-in person approved that exact reply, or it passed every gate of [automatic sending](docs/automatic-sending.md), which is off by default.** A change may add a gate. It may not remove or loosen one without saying so plainly. Sending is off by default; with it off, approved replies only become Gmail drafts. Changes that break that rule will not be merged.
 
 ## Ground rules
 

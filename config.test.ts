@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ConfigError, getConfig, getSendConfig, sendStatus } from "./config";
+import { autoStatus, ConfigError, DEFAULT_AUTO, getConfig, getSendConfig, sendStatus } from "./config";
 
 const err = (env: Record<string, string>) => {
   try {
@@ -55,6 +55,25 @@ describe("getConfig numeric settings", () => {
     } catch (e) {
       expect((e as ConfigError).code).toBe("bad_config");
     }
+  });
+});
+
+describe("autoStatus", () => {
+  const on = { AUTO_SEND: "on", SEND_MODE: "gmail", REQUIRE_LOGIN: "1", AI_MODE: "real", ANTHROPIC_API_KEY: "k", GMAIL_CLIENT_ID: "a", GMAIL_CLIENT_SECRET: "b", GMAIL_REFRESH_TOKEN: "c" };
+  it("is off by default, and says nothing is wrong", () => {
+    for (const env of [{}, { ...on, AUTO_SEND: undefined }, { ...on, AUTO_SEND: "" }, { ...on, AUTO_SEND: "off" }]) expect(autoStatus(env)).toEqual({ on: false, config: DEFAULT_AUTO, problem: null });
+  });
+  it("is on only with real Gmail sending and a real model", () => {
+    expect(autoStatus(on)).toEqual({ on: true, config: { minSample: 100, maxPerDay: 10, maxPerCategoryPerDay: 5 }, problem: null });
+    for (const over of [{ SEND_MODE: "mock" }, { SEND_MODE: "off" }, { AI_MODE: "mock" }, { ANTHROPIC_API_KEY: "" }, { REQUIRE_LOGIN: "" }, { GMAIL_REFRESH_TOKEN: "" }, { PUBLIC_DEMO_PASSCODE: "x" }, { AUTO_SEND: "true" }]) {
+      const s = autoStatus({ ...on, ...over });
+      expect(s.on, JSON.stringify(over)).toBe(false);
+      expect(s.problem, JSON.stringify(over)).toBeTruthy();
+    }
+  });
+  it("cannot be loosened past its limits", () => {
+    for (const over of [{ AUTO_SEND_MIN_SAMPLE: "29" }, { AUTO_SEND_MIN_SAMPLE: "0" }, { AUTO_SEND_MIN_SAMPLE: "x" }, { AUTO_SEND_MAX_PER_DAY: "51" }, { AUTO_SEND_MAX_PER_CATEGORY_PER_DAY: "51" }]) expect(autoStatus({ ...on, ...over })).toMatchObject({ on: false, config: DEFAULT_AUTO });
+    expect(autoStatus({ ...on, AUTO_SEND_MIN_SAMPLE: "300" })).toMatchObject({ on: true, config: { minSample: 300 } });
   });
 });
 

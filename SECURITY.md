@@ -8,7 +8,7 @@ You can expect an acknowledgement within about a week. This is a volunteer proje
 
 ## What this project does and does not protect
 
-See the "Security and privacy" section of the README and `docs/known-limits.md`. In short: EnquireRoute is built for one small team of named reviewers, sends email to customers only if its owner turns sending on and a signed-in person approves that reply, and must not be exposed to the internet without the login and HTTPS described in `docs/self-hosting.md`.
+See the "Security and privacy" section of the README and `docs/known-limits.md`. In short: EnquireRoute is built for one small team of named reviewers, sends email to customers only if its owner turns sending on and a signed-in person approves that reply (or the owner also turns on [automatic sending](docs/automatic-sending.md) and all its gates are open), and must not be exposed to the internet without the login and HTTPS described in `docs/self-hosting.md`.
 
 ## Supported versions
 

@@ -3,6 +3,8 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { DeleteAllForm } from "./DeleteAllForm";
 import { DeleteForm, ReviewForms, SuggestionForm, type SendOffer } from "./ReviewForms";
+import { ShadowNote, SourceList } from "./AutoNotes";
+import { CategoryCard, PauseForm } from "./AutoPanel";
 import { ClearChecks, SendPanel, type Attempt } from "./SendPanel";
 
 const noop = async () => ({ error: null });
@@ -49,6 +51,27 @@ const review = (canApprove: boolean) =>
   );
 
 describe("form controls have accessible names", () => {
+  it("automatic sending: the panel, the note beside a reply, and the edit form's question", () => {
+    const record = { unchanged: 99, wording: 0, wrong: 0, rejected: 0, automatic: 0, right: 99, checked: 99 };
+    const card = (over: object, available = true) => renderToStaticMarkup(createElement(CategoryCard, { c: { key: "location", label: "Location", on: false, unlocked: false, record, bound: "3.0%", changed: null, sentToday: 0, exactReplies: 0, ...over }, minSample: 100, perDay: 5, available, toggle: noop, restart: noop }));
+    const locked = card({});
+    expect(locked).toContain("None wrong in 99 checked replies");
+    expect(locked).toMatch(/<button[^>]*disabled[^>]*>Switch on/);
+    expect(card({ unlocked: true })).not.toMatch(/<button[^>]*disabled[^>]*>Switch on/);
+    expect(card({ unlocked: true }, false)).toMatch(/<button[^>]*disabled[^>]*>Switch on/);
+    expect(card({ on: true }, false)).toMatch(/<button(?![^>]*disabled)[^>]*>Switch off/);
+    const note = renderToStaticMarkup(createElement(ShadowNote, { held: [], waiting: false, outcome: "automatic", markWrong: noop }));
+    expect(note).toContain("Sent automatically");
+    const edit = renderToStaticMarkup(createElement(ReviewForms, { actions: { approve: noop, edit: noop, reject: noop }, openedAt: 1, draft: "Hi", canApprove: true, shadow: true }));
+    expect(edit).toContain('name="wordingOnly"');
+    expect(edit).not.toMatch(/name="wordingOnly"[^>]*checked/);
+    expect(review(true)).not.toContain("wordingOnly");
+    const sources = renderToStaticMarkup(createElement(SourceList, { sources: [{ sentence: "<b>Open</b>", ids: ["a-1", "gone"] }], entries: new Map([["a-1", "Open 09:00"]]) }));
+    expect(sources).toContain("&lt;b&gt;Open");
+    expect(sources).toContain("no longer in the business file");
+    for (const html of [locked, note, edit, renderToStaticMarkup(createElement(PauseForm, { paused: false, action: noop }))]) expect(unlabelled(html)).toEqual([]);
+  });
+
   it("ReviewForms, with and without a draft", () => {
     for (const html of [review(true), review(false)]) {
       expect(html).toContain("<textarea");

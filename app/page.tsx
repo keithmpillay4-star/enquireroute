@@ -18,7 +18,8 @@ import { SpamTray } from "../components/SpamTray";
 import { pendingSpam } from "../lib/spam";
 import { NOTICE_TEXT } from "../lib/notify-approval";
 import { requireOwner } from "../lib/session";
-import { sendStatus } from "../config";
+import { autoStatus, sendStatus } from "../config";
+import { autoSummary } from "../lib/auto-record";
 import { SendLog } from "../components/SendLog";
 import { latestByEnquiry, listSends } from "../lib/send/records";
 
@@ -35,6 +36,8 @@ async function ReviewList({ searchParams }: { searchParams: Promise<{ notice?: s
   const overview = summariseWaiting(rows);
   const sending = sendStatus();
   const sends = listSends(db, 50);
+  const auto = autoStatus();
+  const autoLine = auto.on ? autoSummary(db) : null;
   return (
     <>
       {notice === "n8n-failed" ? (
@@ -43,6 +46,8 @@ async function ReviewList({ searchParams }: { searchParams: Promise<{ notice?: s
         </p>
       ) : null}
       {sending.problem ? <p role="status" className="callout tag-warn mb-6">Sending is off: {sending.problem}.</p> : null}
+      {auto.problem ? <p role="status" className="callout tag-warn mb-6">Automatic sending is off: {auto.problem}.</p> : null}
+      {autoLine ? <p role="status" className="callout tag-warn mb-6">{autoLine}</p> : null}
       <section aria-label="Counts">
         <Counts counts={counts} needsPerson={overview.needsPerson} />
         <CasesStrip stats={caseStats(listCases(db))} sending={sending.on} />

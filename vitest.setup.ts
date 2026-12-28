@@ -12,5 +12,5 @@ globalThis.fetch = ((input: RequestInfo | URL, init?: RequestInit) => {
 }) as typeof fetch;
 
 beforeEach(() => {
-  for (const k of ["SEND_MODE", "SEND_MAX_PER_HOUR", "GMAIL_CLIENT_ID", "GMAIL_CLIENT_SECRET", "GMAIL_REFRESH_TOKEN"]) delete process.env[k];
+  for (const k of ["SEND_MODE", "SEND_MAX_PER_HOUR", "GMAIL_CLIENT_ID", "GMAIL_CLIENT_SECRET", "GMAIL_REFRESH_TOKEN", "AUTO_SEND", "AUTO_SEND_MIN_SAMPLE", "AUTO_SEND_MAX_PER_DAY", "AUTO_SEND_MAX_PER_CATEGORY_PER_DAY"]) delete process.env[k];
 });

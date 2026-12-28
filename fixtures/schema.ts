@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-export const CATEGORIES = ["booking", "pricing", "complaint", "general", "spam"] as const;
+export const CATEGORIES = ["booking", "pricing", "complaint", "general", "spam", "opening_hours", "location", "delivery_area"] as const;
 
 /** One labelled test enquiry. Invented data only: senders must be at example.com. */
 export const caseSchema = z

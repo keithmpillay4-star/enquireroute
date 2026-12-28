@@ -35,7 +35,9 @@ const good = {
   urgency: "normal",
   summary: "Asks about the hall price.",
   missing_facts: [] as string[],
+  exact_reply_id: null,
   draft_reply: "The main hall is R1,200.",
+  claims: [{ sentence: "The main hall is R1,200.", entry_ids: ["test-business-1"] }],
   facts_answer_question: true,
 };
 
@@ -121,7 +123,7 @@ describe("triage, real code path with a fake SDK", () => {
     const user = p.messages[0].content;
     expect(user.indexOf(DATA_START)).toBeLessThan(user.indexOf(SECRET_BODY));
     expect(user.indexOf(SECRET_BODY)).toBeLessThan(user.indexOf(DATA_END));
-    expect(p.system).toContain(FACTS);
+    expect(p.system).toContain("[test-business-1] Main hall R1,200.");
     expect(p.system).not.toContain("ZEBRA-QUOKKA");
   });
 
@@ -238,11 +240,16 @@ describe("config and mock mode", () => {
       ["UNACCEPTABLE - refund now", "complaint"],
       ["Courtyard rate?", "pricing"],
       ["Can I book the hall for 12 June?", "booking"],
-      ["Saturday opening times", "general"],
+      ["Saturday opening times", "opening_hours"],
+      ["Do you deliver to Centurion?", "delivery_area"],
+      ["Is there parking?", "location"],
+      ["A question", "general"],
     ] as const;
     for (const [subject, cat] of cases) {
       const r = mockTriage({ subject, body: "", sender: "a@example.com" });
-      expect(triageResultSchema.safeParse(r).success).toBe(true);
+      // The keyword rules have no sources and say so.
+      expect(r.claims).toBeNull();
+      expect(triageResultSchema.safeParse({ ...r, claims: [] }).success).toBe(true);
       expect(r.category).toBe(cat);
     }
     // Unrecorded messages: the fallback knows no facts, so it never claims to have answered.
@@ -267,7 +274,7 @@ describe("pieces", () => {
 
   it("system prompt carries the key rules and the facts", () => {
     const s = buildSystemPrompt(FACTS);
-    expect(s).toContain(FACTS);
+    expect(s).toContain("## Test business\n[test-business-1] Main hall R1,200.");
     expect(s).toMatch(/ONLY the facts/);
     expect(s).toMatch(/facts_answer_question/);
     expect(buildUserMessage(input)).toContain(DATA_START);

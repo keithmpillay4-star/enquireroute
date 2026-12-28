@@ -7,11 +7,12 @@ This page says what EnquireRoute does with personal information. It describes th
 Only when `AI_MODE=real`:
 
 - **The enquiry:** the sender (for example an email address), the subject and the body. The app sends these inside fenced markers so the model can tell them apart from instructions.
-- **The business facts:** the full contents of `business.md`. These are sent in the system prompt on every real call.
+- **The business facts:** the full contents of `business.md`. These are sent in the system prompt on every real call. A very large file is searched first and only the matching entries are sent.
+- **The draft reply,** in a second call that looks for problems, together with the enquiry and the facts. Only for replies that passed every other [automatic sending](automatic-sending.md) check, whether or not that is switched on.
 
 In `AI_MODE=mock` (the default), **nothing is sent to Anthropic**. The mock rules run on your own machine.
 
-If you turn on `SEND_MODE=gmail`, each reply a person approves goes to Google (Gmail) to be delivered: the recipient, subject, text and thread id.
+If you turn on `SEND_MODE=gmail`, each reply a person approves (or that [automatic sending](automatic-sending.md) sends, if you turned it on) goes to Google (Gmail) to be delivered: the recipient, subject, text and thread id.
 
 The app sends no tools to the model. The model can only return text in a fixed shape.
 
@@ -37,7 +38,9 @@ EnquireRoute does not use the Files API and does not have a zero data retention 
 
 - **The database:** `enquireroute.db` in the project folder by default (set `DB_PATH` to move it). It is git-ignored. It holds each enquiry's sender, subject, body, draft, final reply, reasons and decision time. It has **no expiry**. It stays until you delete it.
 - **The AI call log (`ai_calls` table):** metadata only: time, model, token counts, duration, success flag, error code, and a link to the enquiry. It holds **no enquiry text**. When an enquiry is deleted, its link is cleared and the log row stays.
-- **The send log (`sends` table, empty unless you turn sending on):** one row per attempt to send a reply: time, who pressed the button, the recipient's address, the result, an error code and Gmail's message id. It holds **no reply text**. When an enquiry is deleted, the address and the link are cleared and the rest of the row stays.
+- **The send log (`sends` table, empty unless you turn sending on):** one row per attempt to send a reply: time, who pressed the button (or that nobody did), the recipient's address, the result, an error code and Gmail's message id. It holds **no reply text**. When an enquiry is deleted, the address and the link are cleared and the rest of the row stays.
+- **The automatic sending record (`shadow` table):** for each reply that would have gone out with no person: the time, category, model and rules, what a person did with it, and that person's user name. No customer text or address. When an enquiry is deleted, the link is cleared and the row stays. The `auto_switches` table holds your switches and who last changed each one.
+- **Mail headers** used to check the sender are read once and not stored.
 - **Deleted text:** the database runs with `secure_delete` on and the write-ahead log is truncated after every delete, so deleted enquiry text is not left in `enquireroute.db` or `enquireroute.db-wal`. Backups or copies you made yourself are not touched.
 - **Gmail drafts already created by n8n are not removed by the app.** Deleting an enquiry here does not delete its draft in Gmail; delete those in Gmail yourself.
 - **Emails you sent** stay in your Gmail Sent folder and with the customer. Deleting an enquiry here does not remove them.

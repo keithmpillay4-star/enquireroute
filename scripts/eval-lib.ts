@@ -90,10 +90,10 @@ export function estimateRealCost(
   cfg: Pick<AiConfig, "priceInPerMTok" | "priceOutPerMTok">,
 ): CostEstimate {
   const factsTokens = Math.ceil(businessChars / 3);
-  const inLow = factsTokens + 500;
-  const inHigh = factsTokens + 1500;
+  const inLow = factsTokens + 1000;
+  const inHigh = factsTokens + 2500;
   const outLow = 200;
-  const outHigh = 700;
+  const outHigh = 1200;
   return {
     cases,
     inLow,

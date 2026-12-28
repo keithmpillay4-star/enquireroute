@@ -50,7 +50,7 @@ export function gmailTransport(creds: GmailCredentials, opts: Options = {}): Sen
 
   return {
     name: "gmail",
-    async send(mail: OutgoingMail): Promise<SendOutcome> {
+    async send(mail: OutgoingMail, stillWanted?: () => boolean): Promise<SendOutcome> {
       let raw: string;
       try {
         raw = Buffer.from(buildMessage(mail)).toString("base64url");
@@ -59,6 +59,7 @@ export function gmailTransport(creds: GmailCredentials, opts: Options = {}): Sen
       }
       const auth = await accessToken();
       if ("code" in auth) return { result: "failed", code: auth.code };
+      if (stillWanted && !stillWanted()) return { result: "failed", code: "paused" };
 
       // From here on, no answer means "unknown", not "failed": Gmail may have taken the message.
       let res: Response;

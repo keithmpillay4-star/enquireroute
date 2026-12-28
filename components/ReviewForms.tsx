@@ -73,6 +73,7 @@ export function ReviewForms({
   draft,
   canApprove,
   suggested = false,
+  shadow = false,
   send,
 }: {
   actions: ReviewActions;
@@ -81,6 +82,8 @@ export function ReviewForms({
   canApprove: boolean;
   /** A suggestion is shown, so approving the first draft is no longer the main action. */
   suggested?: boolean;
+  /** This reply counts towards automatic sending, so an edit has to say whether the draft was wrong. */
+  shadow?: boolean;
   send?: SendOffer;
 }) {
   const [aState, aAct, aPending] = useActionState(actions.approve, initial);
@@ -129,6 +132,12 @@ export function ReviewForms({
             aria-describedby={eState.error ? "edit-error" : undefined}
             className="field mt-2 bg-paper font-serif text-[15px] leading-6"
           />
+          {shadow ? (
+            <label className="mt-3 flex items-start gap-2 text-sm">
+              <input type="checkbox" name="wordingOnly" value="yes" className="mt-1 size-4 accent-accent" />
+              <span>The draft was correct. I only changed the wording. <span className="text-ink-3">Leave this empty if anything in it was wrong or missing.</span></span>
+            </label>
+          ) : null}
           <button type="submit" disabled={pending || send?.blocked} aria-describedby={send ? "send-note" : undefined} className="btn btn-secondary mt-3">
             {send ? `${sendLabel} the edited reply` : "Approve edited reply"}
           </button>

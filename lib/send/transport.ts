@@ -14,7 +14,8 @@ export type SendOutcome =
 
 export interface SendTransport {
   readonly name: "mock" | "gmail";
-  send(mail: OutgoingMail): Promise<SendOutcome>;
+  /** `stillWanted` is asked as late as possible: false means do not send ("paused"). */
+  send(mail: OutgoingMail, stillWanted?: () => boolean): Promise<SendOutcome>;
 }
 
 /** Test mode and automated tests. Sends nothing, stores nothing, and makes no network call. */

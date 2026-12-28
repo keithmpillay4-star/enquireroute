@@ -14,7 +14,10 @@ describe("recorded demo answers", () => {
     for (const c of load("tuning")) {
       const r = findRecorded(c, {}, recorded.business);
       expect(r, c.id).not.toBeNull();
-      expect(triageResultSchema.safeParse(r).success, c.id).toBe(true);
+      expect(triageResultSchema.safeParse({ ...r, claims: r!.claims ?? [] }).success, c.id).toBe(true);
+      // These were recorded before sources existed. If they are recorded again, they must carry real ones.
+      const raw = recorded.answers.find((a) => a.id === c.id)!.result as { claims?: unknown };
+      expect(r!.claims, c.id).toEqual(raw.claims ?? null);
     }
   });
   it("never records the hold-out set", () => {

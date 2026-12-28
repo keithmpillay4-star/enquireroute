@@ -45,6 +45,13 @@ describe("Gmail transport, against a fake HTTP client only", () => {
     }
   });
 
+  it("asks again whether to send after signing in, and hands nothing over when the answer is no", async () => {
+    const f = fake(okToken);
+    const stillWanted = vi.fn(() => false);
+    expect(await gmailTransport(creds, { fetch: f as unknown as typeof fetch }).send(mail, stillWanted)).toEqual({ result: "failed", code: "paused" });
+    expect([stillWanted.mock.calls.length, sendCalls(f)]).toEqual([1, 0]);
+  });
+
   it("refuses a token that can do more than, or something other than, gmail.send", async () => {
     for (const scope of ["https://mail.google.com/", `${GMAIL_SEND_SCOPE} https://www.googleapis.com/auth/gmail.readonly`]) {
       const f = fake(() => json(200, { access_token: "A", scope }));

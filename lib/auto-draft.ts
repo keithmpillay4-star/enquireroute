@@ -9,10 +9,10 @@
  *  - the grounding check found nothing, except booking words ("held", "available") inside a clause
  *    that is copied word for word from the business facts
  */
+export { AUTO_DECIDER } from "./deciders";
 import { ALWAYS_FLAG } from "../grounding/check";
 
 export const NEVER_AUTO = ["complaint", "spam"];
-export const AUTO_DECIDER = "auto (rules)";
 const BOOKING_REASON = "Availability or booking claim:";
 const MIN_RECITAL_WORDS = 5;
 
@@ -36,7 +36,7 @@ export function mayAutoDraft(input: {
   factsAnswer: boolean;
   missingFacts: number;
   injectionFlagged: boolean;
-  /** Reasons from the grounding check only. */
+  /** Reasons from the grounding and source checks only. */
   groundingReasons: readonly string[];
   facts: string;
 }): boolean {

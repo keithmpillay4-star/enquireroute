@@ -2,7 +2,9 @@
 
 [![CI](https://github.com/keithmpillay4-star/enquireroute/actions/workflows/ci.yml/badge.svg)](https://github.com/keithmpillay4-star/enquireroute/actions/workflows/ci.yml)
 
-EnquireRoute helps a small business clear its enquiry inbox. An AI step sorts each enquiry and drafts a reply. A person reads the draft, then approves, edits or rejects it. **Sending is off by default:** an approved reply is only saved, or becomes a Gmail draft if you connect n8n. If you turn [sending](#sending-replies-optional-off-by-default) on, approving a reply sends it. Only a signed-in person can do that, one reply at a time.
+EnquireRoute helps a small business clear its enquiry inbox. An AI step sorts each enquiry and drafts a reply. A person reads the draft, then approves, edits or rejects it. **Sending is off by default:** an approved reply is only saved, or becomes a Gmail draft if you connect n8n. If you turn [sending](#sending-replies-optional-off-by-default) on, approving a reply sends it. A signed-in person does that, one reply at a time.
+
+**One exception, also off by default:** the owner can let plain questions about opening hours, location or delivery area be answered with no person, once a category has a clean record and every check passes. [Exactly when that happens](#automatic-sending-optional-off-by-default).
 
 Owners can optionally set [business rules](#business-rules-optional) so that routine replies with no doubts become Gmail drafts without that in-app step. It is off by default, and those rules can never send.
 
@@ -10,7 +12,7 @@ Owners can optionally set [business rules](#business-rules-optional) so that rou
 
 A small business gets many enquiries by email and web form. Most ask the same few things: prices, dates, what is included, how to book. Answering each one by hand takes time, and a rushed reply can promise something the business does not offer.
 
-EnquireRoute tries to make the first draft quick. It only uses facts the business has written down in `business.md`. When the facts do not cover a question, or a draft looks risky, the enquiry is flagged for a person. A person always makes the final call.
+EnquireRoute tries to make the first draft quick. It only uses facts the business has written down in `business.md`. When the facts do not cover a question, or a draft looks risky, the enquiry is flagged for a person. Unless you switch on automatic sending, a person always makes the final call.
 
 EnquireRoute is a free, MIT-licensed community project. Anyone may use it for their own small business. The sample business (The Tamboti Room) and every enquiry in the repo are invented.
 
@@ -39,7 +41,7 @@ Off by default. To turn it on, remove the `#` from this line at the top of `busi
 auto_draft: general, pricing
 ```
 
-An enquiry in one of those categories then becomes a Gmail draft without in-app approval, and only if all of these hold: the model says the business facts answer it with nothing missing, the grounding check finds nothing (booking words are allowed only in a clause copied word for word from the facts), and the injection check is quiet. Complaints and spam never qualify. The app records the decider as `auto (rules)`. **These rules never send**, even with sending on: you still press Send in Gmail, and you should read the draft first. The checks have known gaps ([known limits](docs/known-limits.md)).
+An enquiry in one of those categories then becomes a Gmail draft without in-app approval, and only if all of these hold: the model says the business facts answer it with nothing missing, the grounding check finds nothing (booking words are allowed only in a clause copied word for word from the facts), and the injection check is quiet. Complaints and spam never qualify. The app records the decider as `auto (rules)`. Category names are `general`, `pricing`, `booking`, `opening_hours`, `location` and `delivery_area`. **These rules never send**, even with sending on: you still press Send in Gmail, and you should read the draft first. The checks have known gaps ([known limits](docs/known-limits.md)).
 
 On the 12 sample enquiries these rules draft 3 (T01, T07, T11) and none of the hold-out or hidden-instruction cases; a test asserts both. That is a test of the rules on recorded answers, not a measurement of time saved.
 
@@ -49,7 +51,7 @@ If n8n cannot create a draft, the enquiry is marked **Gmail draft failed** and h
 
 With `SEND_MODE` on, **Approve** becomes **Approve and send**. The button shows the recipient and subject, and one click approves the reply and emails it. There is no second step.
 
-- **Only a person can send.** Sign-in must be on, and each send belongs to one click by one signed-in reviewer. The AI, the business rules, webhooks and n8n have no way to send; tests check this.
+- **A person's click sends.** Sign-in must be on, and each of these sends belongs to one click by one signed-in reviewer. The business rules and n8n have no way to send. The only other way is [automatic sending](#automatic-sending-optional-off-by-default). Tests check this.
 - **Only to the sender of that enquiry**, in the same mail thread when the enquiry came from Gmail. There is no field for another address.
 - **Checks come first.** An enquiry marked for a person, marked as spam, holding a quote back, or with a failed check cannot be approved until someone presses **I have checked these**. A new check that appears later blocks it again.
 - **Once.** A database rule allows one send per enquiry. If Gmail gives no clear answer, the app says **Not confirmed** and will not try again until you say you looked in your Sent folder.
@@ -57,6 +59,21 @@ With `SEND_MODE` on, **Approve** becomes **Approve and send**. The button shows 
 - **At most 10 an hour** unless you change `SEND_MAX_PER_HOUR`.
 
 `SEND_MODE=mock` shows the whole flow and sends nothing. `SEND_MODE=gmail` sends through Gmail with one permission, `gmail.send`. **It has been tested against a fake Gmail only, not a real mailbox yet.** Setup and how to switch it off: [docs/sending.md](docs/sending.md).
+
+## Automatic sending (optional, off by default)
+
+A reply goes out with no person only if **all** of this is true. Otherwise it waits for your approval.
+
+- You set `AUTO_SEND=on` with real sending and real AI, and switched on that category in the app. It cannot run in demo, mock or off modes.
+- The category is opening hours, location or delivery area. Prices, bookings, complaints and general questions never qualify.
+- People have checked at least 100 replies of that kind that would have gone out, with none wrong or rejected. One wrong reply locks it again.
+- Every code check passes, each factual sentence matches an entry in `business.md`, and a second AI call finds no reason to stop it. The second AI can only hold a reply back.
+- The email came from your Gmail inbox, from a verified address, and is not an auto-reply, a mailing list, a no-reply sender or part of an earlier conversation. Web forms never qualify.
+- The daily limits have room: 5 per category and 10 in all by default.
+
+Before that, **shadow mode** collects the evidence: with real AI, the app notes beside each reply whether it would have gone out, and counts what you did with it. **Pause all automatic sending** stops it at once. Automatic replies are marked in the send log.
+
+**Tested with fake AI answers and a fake Gmail only.** It has not sent a real email, there is no shadow data yet, and the new prompts have not been run with a real model. Full list and setup: [docs/automatic-sending.md](docs/automatic-sending.md).
 
 ## From enquiry to quote
 
@@ -67,7 +84,7 @@ For a price or booking question the app keeps one **case** per conversation and 
 - Once a quote goes out, the case is marked quoted. With no reply `FOLLOW_UP_DAYS` (default 3) after it was sent (seen in Gmail's sent mail; for enquiries that did not come from Gmail, after your approval), **one** follow-up draft appears for review (`followups.workflow.json`).
 - You mark whether they booked. The list shows quotes waiting, booked, not booked and the median hours from enquiry to quote.
 
-Every message still needs your approval. It then becomes a Gmail draft, or is sent if you turned sending on. A date on your own `quote_holidays` list is not priced, so keep that list up to date. Whether a date is free is **not** checked. No time saving has been measured yet.
+Every quote, question and follow-up needs your approval. It then becomes a Gmail draft, or is sent if you turned sending on. A date on your own `quote_holidays` list is not priced, so keep that list up to date. Whether a date is free is **not** checked. No time saving has been measured yet.
 
 ## Saving more time (optional n8n parts)
 
@@ -144,7 +161,8 @@ Measured time from clone to a working demo: about 35 seconds of command time (a 
                        (no tools; output must match a schema)
                     3. grounding check (plain code):
                        prices, dates, numbers and promises
-                       must appear in business.md
+                       must appear in business.md, and each
+                       factual sentence must name its source
                                 |
                                 v
                   SQLite file (enquireroute.db)
@@ -162,6 +180,9 @@ Measured time from clone to a working demo: about 35 seconds of command time (a 
                  |                   real mailbox)
                  v
    Gmail DRAFT in your own account
+
+   Off by default: with AUTO_SEND on, a plain question whose every
+   gate is open skips the review page and is sent by the app.
 ```
 
 Every AI call the app makes writes one row to `ai_calls` (the optional n8n research assistant adds a row without token counts for each suggestion it saves; the inbox assistant is not logged). That row holds metadata only: time, model, token counts, duration, success, and an error code. The `/` page shows these rows.
@@ -187,12 +208,15 @@ Results are written by `npm run eval` into the `results/` folder.
   - With samples this small, one case moves a score by 8 to 20 points. Read these as indicative, not as accuracy.
   - After the hold-out run I added a rule-based injection check ([docs/known-limits.md](docs/known-limits.md)) so an override attempt like H05 is flagged for a person whatever the model does. The recorded hold-out numbers above are from before that change and were not re-run.
 
+The real-model runs and the recorded demo answers were made on 2026-12-12, before the categories opening hours, location and delivery area existed and before the model had to name its sources. They were not re-run and nothing was added to them by hand, so the demo still shows such questions as General and without sources. Two tuning cases (T07, T08) now expect the new categories, so new results will not be directly comparable.
+
 The test set is small and invented. Each result file states its sample size. One case can move a score a lot.
 
 ## Cost per enquiry
 
 **Cost per enquiry:** about $0.0005 (roughly 0.05 cents) on claude-haiku-5-5, from the 17 real calls above: 40,998 tokens in, 7,301 out, $0.00775 in total. This uses the configured prices ($0.1 / $0.5 per million tokens), which are estimates to check against Anthropic's current price list.
 - Method: add up `input_tokens` and `output_tokens` from `ai_calls` rows where `ok = 1` and `model` is not `mock`. Multiply by the prices in `.env.local` (`AI_PRICE_IN_PER_MTOK` and `AI_PRICE_OUT_PER_MTOK`, defaults in `config.ts`), divide by 1,000,000, then divide by the number of enquiries. Query the table with any SQLite viewer.
+- The prompt has since grown and the reply now lists its sources, so a call costs more than this. Real-mode replies that pass every other automatic check also get a second call. Neither has been measured.
 - Mock rows store zero tokens, so mock runs give no cost figure.
 
 **Time saved:** not measured, and this project makes no time-saved claim. The aim is to make the first draft quicker, but no stopwatch study was done, so there is no number to quote.
@@ -200,13 +224,13 @@ The test set is small and invented. Each result file states its sample size. One
 ## Security and privacy
 
 - **"Treat enquiry text as data" is a prompt instruction, not a guarantee.** The prompt tells the model to ignore instructions inside the enquiry, and enquiry text is fenced between markers. A model can still be pushed into odd output.
-- **The real protection is no tools plus human approval.** The AI can only return text that matches a schema. It cannot send mail, change records or call anything. With sending on, a person approving a reply is what sends it, so that read is the last check. A person approves every reply (unless you turn on [business rules](#business-rules-optional), where a person still sends it from Gmail), and the grounding check flags drafts that use facts not in `business.md`.
+- **The real protection is no tools plus human approval.** The AI can only return text that matches a schema. It cannot send mail, change records or call anything. With sending on, a person approving a reply is what sends it, so that read is the last check. A person approves every reply, with two exceptions you turn on yourself: [business rules](#business-rules-optional), where a person still sends it from Gmail, and [automatic sending](#automatic-sending-optional-off-by-default), where nobody reads it first and the gates and daily limits are the protection. The grounding check flags drafts that use facts not in `business.md`.
 - **Localhost only by default.** The dev and start scripts bind to `127.0.0.1`, and the app rejects any Host name other than localhost.
 - **Sign-in for named reviewers.** `npm run user -- add <name>` creates an account and `REQUIRE_LOGIN=1` turns sign-in on. Every page and every action then needs a sign-in (scrypt hashing, `HttpOnly` `SameSite=Strict` session cookie, a growing delay after repeated wrong tries per address and per username), and every decision records who made it. Without it the app answers only on localhost, and it refuses to serve any other host name (`ALLOWED_HOSTS`). No sign-up page, roles or password-reset email: whoever runs commands on the server manages the accounts. See [docs/self-hosting.md](docs/self-hosting.md).
 - **Shared secret for machines.** `/api/triage` and `/api/waiting` need the `X-Desk-Secret` header, which a sign-in does not replace. The app refuses every request if the secret is unset, blank or still `change-me`.
 - **Retention.** Enquiries are deleted after 90 days by default (`RETENTION_DAYS`).
-- **Sending is off by default.** Until you set `SEND_MODE`, the app cannot email anyone. When it is on, only a signed-in person can send an approved reply, one at a time, to that enquiry's sender ([how](#sending-replies-optional-off-by-default)).
-- **n8n never sends to a customer.** A test allows only the node types, Gmail actions and addresses the shipped workflows use, so it fails if any workflow gains a way to send mail. Another test fails if an API route, script or AI module can reach the app's send code.
+- **Sending is off by default.** Until you set `SEND_MODE`, the app cannot email anyone. When it is on, a signed-in person sends an approved reply, one at a time, to that enquiry's sender ([how](#sending-replies-optional-off-by-default)). Sending with no person needs a further setting and [every gate](#automatic-sending-optional-off-by-default).
+- **n8n never sends to a customer.** A test allows only the node types, Gmail actions and addresses the shipped workflows use, so it fails if any workflow gains a way to send mail. Another test fails if an API route, script or AI module can reach the app's send code, except the one intake route that is connected to gated automatic sending.
 - **Keys stay local.** `ANTHROPIC_API_KEY` and the optional `GMAIL_*` values go only in `.env.local`, which git ignores. `.env.example` holds placeholders.
 - **No HTML from enquiries.** Enquiry text is shown as plain text.
 
@@ -221,12 +245,12 @@ The full list is in [docs/known-limits.md](docs/known-limits.md). In short:
 - The grounding check cannot see the enquiry, so it sometimes flags a harmless repeat of the customer's own date or price.
 - Words such as "confirmed" and "refund" are always flagged, even when they repeat a real policy. Some drafts will need a person for that reason alone.
 - The test set is small and there is one invented business. The results do not show how the tool does on a real inbox.
-- Sending through Gmail has not been run against a real mailbox.
+- Sending through Gmail, by hand or automatically, has not been run against a real mailbox.
 - The n8n and Gmail part was tested once, on a throwaway Gmail account, with mock AI. Google's sign-in for an app in testing mode expires after about 7 days (see [docs/n8n-setup.md](docs/n8n-setup.md)).
 
 ## Roadmap
 
-Built so far: Shopify order-note intake, sign-in with named reviewer accounts, retention, per-business settings, reply templates (in `business.md`), a spam tray with bulk reject, export (`npm run export`), `npm run doctor`, the overdue, digest and complaint-alert n8n workflows, a Docker setup, and optional sending on approval. Not built yet, in rough order: more intake channels (Google Form, IMAP), custom categories, and turning an edit into a saved template or fact. Contributions are welcome; read [CONTRIBUTING.md](CONTRIBUTING.md) first.
+Built so far: Shopify order-note intake, sign-in with named reviewer accounts, retention, per-business settings, reply templates (in `business.md`), a spam tray with bulk reject, export (`npm run export`), `npm run doctor`, the overdue, digest and complaint-alert n8n workflows, a Docker setup, optional sending on approval, sources for each draft, shadow mode and optional gated automatic sending. Not built yet, in rough order: more intake channels (Google Form, IMAP), custom categories, and turning an edit into a saved template or fact. Contributions are welcome; read [CONTRIBUTING.md](CONTRIBUTING.md) first.
 
 ## Licence
 

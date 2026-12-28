@@ -70,10 +70,10 @@ export function approveEnquiry(db: Db, rawId: unknown, input: DecisionInput = {}
 const editSchema = z.string().refine((s) => s.trim().length > 0, "The final reply must not be empty.")
   .refine((s) => s.length <= MAX_REPLY_CHARS, `The final reply is too long (max ${MAX_REPLY_CHARS} characters).`);
 
-export function editThenApprove(db: Db, rawId: unknown, rawReply: unknown, input: DecisionInput = {}): ActionResult {
+export function editThenApprove(db: Db, rawId: unknown, rawReply: unknown, input: DecisionInput & { wordingOnly?: boolean } = {}): ActionResult {
   const r = editSchema.safeParse(rawReply);
   if (!r.success) return { ok: false, error: r.error.issues[0]?.message ?? "The final reply is not valid." };
-  return run(db, rawId, input, { action: "edit", finalReply: r.data });
+  return run(db, rawId, input, { action: "edit", finalReply: r.data, wordingOnly: input.wordingOnly === true });
 }
 
 const reasonSchema = z.string()

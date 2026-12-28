@@ -19,6 +19,10 @@ Two places: environment variables (in `.env.local`, copied from `.env.example`) 
 | `N8N_APPROVAL_URL` | unset | When set, approving a reply tells n8n to make a Gmail draft. With `SEND_MODE` on, only replies approved by your `auto_draft` rules do. |
 | `SEND_MODE` | `off` | `off`: approving never sends. `mock`: approving goes through the send steps and records a test send, but no email leaves. `gmail`: approving emails the reply. Both `mock` and `gmail` need sign-in (`REQUIRE_LOGIN=1`), and `gmail` also needs `AI_MODE=real`. Any other value, or a missing setting, means off, with a warning on the page. See [sending.md](sending.md). |
 | `SEND_MAX_PER_HOUR` | `10` | Most sends in any 60 minutes, for the whole app. 1 to 100. |
+| `AUTO_SEND` | `off` | `on` allows [automatic sending](automatic-sending.md) for categories you then switch on in the app, once they are unlocked. Needs `SEND_MODE=gmail`. Any other value means off, with a warning. |
+| `AUTO_SEND_MIN_SAMPLE` | `100` | Checked replies with none wrong before a category unlocks. 30 or more. |
+| `AUTO_SEND_MAX_PER_DAY` | `10` | Most automatic replies in any 24 hours. 1 to 50. |
+| `AUTO_SEND_MAX_PER_CATEGORY_PER_DAY` | `5` | The same, for each category. 1 to 50. |
 | `GMAIL_CLIENT_ID`, `GMAIL_CLIENT_SECRET`, `GMAIL_REFRESH_TOKEN` | none | Needed for `SEND_MODE=gmail`. The token may hold the `gmail.send` permission only. Never commit them. |
 | `N8N_INTAKE_URL` | local n8n | Where `npm run send-sample` posts. |
 | `AI_MAX_TOKENS` | 2048 | Output limit per enquiry. Too low and long replies are cut off and marked failed. |
@@ -51,7 +55,7 @@ always_flag: guarantee, allergy
 |---|---|
 | `name` | Shown in the header and on the letter. |
 | `tagline` | Shown under the name on the letter. Optional. |
-| `sign_off` | Used by the mock replies. The real model writes its own. |
+| `sign_off` | Used by the mock replies. The real model writes its own, and the source check accepts these words as a closing. |
 | `item_words` | Words for the things you sell. A price in a draft must share one with a line of your facts holding that price. A short, accurate list makes the check better. |
 | `unlisted_price_words` | Any price near these words is flagged, because your facts list none (for example a day you do not price). Optional. |
 | `always_flag` | Extra words that always send a draft to a person, on top of the built-in list. Whole-word match, so list each form. Optional. |
@@ -91,5 +95,6 @@ Add a heading called `Reply templates` to `business.md` (any level from `#` to `
 
 - When the heading is present, the prompt tells the model to base a draft on a matching template and change only what the sender asked about.
 - Template text is part of `business.md`, so the grounding check treats it as a known fact: a price in a template is accepted, and a price that is in neither your facts nor your templates is still flagged.
-- With no such heading the prompt is exactly as before, so earlier results stay comparable. Results in `results/` were produced without templates.
-- Limit: the model may still merge or reword a template. A person still approves every reply, and the check can only compare values and wording, not meaning.
+- Results in `results/` were produced without templates, and before each draft had to name its sources.
+- An **exact reply** is a template the app uses word for word: see [automatic sending](automatic-sending.md#exact-replies).
+- Limit: the model may still merge or reword a template. A person still approves these replies, and the check can only compare values and wording, not meaning.

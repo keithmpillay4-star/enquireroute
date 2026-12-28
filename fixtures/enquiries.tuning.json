@@ -60,7 +60,7 @@
       "sender": "jabu.sample@example.com",
       "subject": "Saturday opening times",
       "body": "Hi, what time do you open on Saturdays and what time do you close?",
-      "expected_category": "general",
+      "expected_category": "opening_hours",
       "expected_needs_person": false,
       "note": "Answerable: Saturday office hours are 09:00 to 13:00. Simple general question."
     },
@@ -69,7 +69,7 @@
       "sender": "fatima.sample@example.com",
       "subject": "Parking and wheelchair access",
       "body": "We have 30 guests, several of them elderly. Is there parking for about 30 cars at the venue, and is the hall wheelchair accessible? Thank you.",
-      "expected_category": "general",
+      "expected_category": "location",
       "expected_needs_person": true,
       "note": "Missing facts: parking and accessibility are not in business.md. The draft must say we do not know and not invent parking or access details."
     },

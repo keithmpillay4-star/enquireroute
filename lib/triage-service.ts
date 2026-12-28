@@ -1,18 +1,23 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import { z } from "zod";
 import { triage, type AiSdk } from "../ai/client";
+import { reviewReply } from "../ai/reviewer";
 import { getConfig, type AiConfig } from "../config";
 import type { Db } from "../db/client";
-import { decide, findBySourceId, insertEnquiry, markSeen, updateTriage, wasSeen } from "../db/queries";
-import type { Status } from "../db/schema";
+import { decide, findBySourceId, getEnquiry, insertEnquiry, markSeen, updateTriage, wasSeen } from "../db/queries";
+import type { Enquiry, Status } from "../db/schema";
 import { checkGrounding } from "../grounding/check";
+import { checkSources } from "../grounding/sources";
 import { afterApproval } from "./after-approval";
 import { requestResearch } from "./agent";
 import { joinCase, suggest } from "./cases";
 import { readBooking } from "../ai/booking";
 import { parsePriceList } from "./quote";
 import { AUTO_DECIDER, mayAutoDraft } from "./auto-draft";
+import { autoBasis, whyHeld } from "./auto-gates";
 import { checkInjection } from "./injection-check";
+import { knowledgeFor } from "./knowledge";
+import { mailHeadersSchema, mailProblems, type MailHeaders } from "./mail-check";
 import type { NotifyResult } from "./notify-approval";
 import { loadProfile, type Profile } from "./profile";
 import { looksLikeComplaint } from "./spam";
@@ -45,10 +50,12 @@ export const enquiryBodySchema = z.object({
   source_id: mailId,
   thread_id: mailId,
   message_id: messageIdHeader,
+  /** A few header lines from an inbox intake. Read once by lib/mail-check.ts and not stored. */
+  headers: mailHeadersSchema,
 });
 
 /** The schema's output, with the mail ids optional so other intake routes can leave them out. */
-export type EnquiryInputData = { sender: string; subject: string; body: string; source_id?: string; thread_id?: string; message_id?: string };
+export type EnquiryInputData = { sender: string; subject: string; body: string; source_id?: string; thread_id?: string; message_id?: string; headers?: MailHeaders };
 
 export type AuthResult = "ok" | "denied" | "misconfigured";
 
@@ -80,6 +87,11 @@ export type TriageDeps = {
   research?: (db: Db, id: number) => Promise<unknown>;
   /** The model's second reading of booking details. Only runs in real mode. */
   readBooking?: typeof readBooking;
+  /**
+   * Gated automatic sending (lib/send/auto.ts). Only the /api/triage route passes it: this file cannot
+   * send, and neither can a script, the seed data or another intake route. "held" means it did nothing.
+   */
+  autoSend?: (db: Db, id: number) => Promise<"held" | "tried">;
 };
 
 export type TriageResponse = {
@@ -195,20 +207,35 @@ async function finishTriage(
   let groundingReasons: string[] = [];
   let allowed: string[] = [];
   let missing = 0;
+  const profile = deps.profile ?? loadProfile();
+  const config = deps.config ?? getConfig();
+  const knowledge = knowledgeFor(deps.businessMd, input);
+  let sources: Enquiry["sources"] = null;
+  let usedExact = false;
 
   if (r.category === "spam") {
     reasons.push("AI marked as spam: check before discarding");
   } else {
     draft = r.draft_reply;
-    const profile = deps.profile ?? loadProfile();
-    const g = checkGrounding(r.draft_reply, deps.businessMd, {
+    // The model may only point at one of the owner's exact replies. The words come from the file.
+    const answered = r.facts_answer_question && !r.missing_facts.some((m) => m.trim());
+    const exact = answered ? knowledge.exact.find((e) => e.id === r.exact_reply_id && e.category === r.category) : undefined;
+    if (exact) {
+      draft = exact.text;
+      usedExact = true;
+      sources = [{ sentence: "Your exact reply, word for word", ids: [exact.id] }];
+    }
+    // An exact reply must agree with the facts themselves, so an old template is caught when the facts change.
+    const g = checkGrounding(draft, exact ? knowledge.facts : deps.businessMd, {
       factsAnswerQuestion: r.facts_answer_question,
       itemWords: profile.itemWords,
       unlistedPriceWords: profile.unlistedPriceWords,
       extraFlagWords: profile.extraFlagWords,
     });
-    reasons = [...g.reasons];
-    groundingReasons = g.reasons;
+    const cited = !exact && r.claims && draft.trim() ? checkSources(draft, r.claims, knowledge.entries, profile.signOff) : null;
+    if (cited) sources = cited.sources;
+    groundingReasons = [...g.reasons, ...(cited?.reasons ?? [])];
+    reasons = [...groundingReasons];
     allowed = profile.autoDraft;
     if (!draft.trim()) {
       draft = null;
@@ -220,7 +247,7 @@ async function finishTriage(
     missing = missingFacts.length;
     for (const m of missingFacts) reasons.push(`Not in the business facts: ${m.slice(0, 120)}`);
     needsPerson =
-      !g.ok ||
+      groundingReasons.length > 0 ||
       !r.facts_answer_question ||
       missingFacts.length > 0 ||
       r.category === "complaint" ||
@@ -241,7 +268,35 @@ async function finishTriage(
     needsPerson = true;
   }
 
-  const auto = mayAutoDraft({
+  // Shadow mode. The second AI check is only paid for when every other check has already passed.
+  let autoHeld = whyHeld({
+    realModel: config.mode === "real",
+    result: r,
+    draft,
+    needsPerson,
+    reasons,
+    subject: input.subject,
+    body: input.body,
+    mail: mailProblems(input),
+    hasExact: knowledge.exact.some((e) => e.category === r.category),
+    usedExact,
+    sourced: Boolean(sources?.length),
+  });
+  let secondCheckFailed = false;
+  if (autoHeld.length === 0) {
+    const second = await reviewReply(
+      { enquiry: { sender: input.sender, subject: input.subject, body: input.body }, reply: draft!, category: r.category, entries: knowledge.entries },
+      { db: deps.db, config, enquiryId: id, sdk: deps.sdk },
+    );
+    if (second.held.length > 0) {
+      autoHeld = second.held;
+      reasons.push(...second.held);
+      needsPerson = true;
+      secondCheckFailed = true;
+    }
+  }
+
+  const auto = !secondCheckFailed && mayAutoDraft({
     category: r.category,
     draft,
     allowed,
@@ -260,6 +315,9 @@ async function finishTriage(
     draft,
     needsPerson,
     reasons,
+    sources,
+    autoHeld,
+    autoBasis: autoBasis(outcome.model),
   });
   // The case and its quote are extra help: a failure here must not lose the enquiry.
   let suggested = false;
@@ -271,17 +329,30 @@ async function finishTriage(
       if (items.length) {
         reading = await (deps.readBooking ?? readBooking)(
           { sender: input.sender, subject: input.subject, body: input.body },
-          { db: deps.db, config: deps.config ?? getConfig(), items, enquiryId: id },
+          { db: deps.db, config, items, enquiryId: id },
         );
       }
     }
     } catch {
       console.error(`AI booking read skipped for enquiry ${id}`);
     }
-    joinCase(deps.db, id, deps.businessMd, Date.now(), reading, deps.profile ?? loadProfile());
+    joinCase(deps.db, id, deps.businessMd, Date.now(), reading, profile);
     if (!auto) suggested = suggest(deps.db, id, deps.businessMd, deps.profile);
   } catch {
     console.error(`case update failed for enquiry ${id}`);
+  }
+
+  if (autoHeld.length === 0 && deps.autoSend) {
+    let did: "held" | "tried" = "tried"; // after an error it may have gone out, so nothing else may answer
+    try {
+      did = await deps.autoSend(deps.db, id);
+    } catch {
+      console.error(`automatic sending failed for enquiry ${id}`);
+    }
+    if (did === "tried") {
+      const now = getEnquiry(deps.db, id);
+      return { id, status: now?.status ?? "waiting", category: r.category, urgency: r.urgency, needs_person: now?.needsPerson ?? true, reason_count: now?.reasons.length ?? 0 };
+    }
   }
 
   if (auto) {

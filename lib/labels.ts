@@ -25,6 +25,9 @@ export const CATEGORY_LABEL: Record<string, string> = {
   complaint: "Complaint",
   general: "General",
   spam: "Spam",
+  opening_hours: "Opening hours",
+  location: "Location",
+  delivery_area: "Delivery area",
 };
 
 export const URGENCY_LABEL: Record<string, string> = {
@@ -52,6 +55,8 @@ const ERROR_LABEL: Record<string, string> = {
   refused: "Refused",
   api_error: "API error",
   unexpected: "Unexpected error",
+  booking_read_failed: "Booking details not read",
+  review_failed: "Second check gave no answer",
 };
 
 /** Error code to plain words; an unknown code is shown as it is. */

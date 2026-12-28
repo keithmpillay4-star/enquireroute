@@ -1,6 +1,6 @@
 # Shopify order notes as enquiries
 
-A customer types a note on an order ("can you deliver on Friday?"). This turns that note into an enquiry: sorted, drafted, and waiting for a person. Nothing is sent to the customer by itself; an approved reply becomes a Gmail draft, or is sent if you turned [sending](sending.md) on, like any other.
+A customer types a note on an order ("can you deliver on Friday?"). This turns that note into an enquiry: sorted, drafted, and waiting for a person. Nothing is sent to the customer by itself, and shop notes never qualify for automatic sending; an approved reply becomes a Gmail draft, or is sent if you turned [sending](sending.md) on, like any other.
 
 **Status: tested with signed sample requests on a local build. Not yet tested against a real Shopify store.**
 

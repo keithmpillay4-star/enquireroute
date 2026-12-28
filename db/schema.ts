@@ -62,6 +62,15 @@ export const enquiries = sqliteTable(
     flagsClearedBy: text("flags_cleared_by"),
     /** Fingerprint of the flags that were cleared. New or changed flags do not match it. */
     flagsClearedFor: text("flags_cleared_for"),
+    /** The knowledge entries each sentence of the draft was matched to. Null when the draft had no sources. */
+    sources: text("sources", { mode: "json" }).$type<{ sentence: string; ids: string[] }[]>(),
+    /**
+     * Shadow mode: why this reply could not have been sent without a person. An empty list means it would
+     * have been. Null when it was never assessed. It is a record and never a permission (lib/send/auto.ts).
+     */
+    autoHeld: text("auto_held", { mode: "json" }).$type<string[]>(),
+    /** The model and rules that judged it. A sample from other rules does not count towards automatic sending. */
+    autoBasis: text("auto_basis"),
   },
   (t) => [index("enquiries_status_idx").on(t.status), uniqueIndex("enquiries_source_idx").on(t.sourceId)],
 );
@@ -112,8 +121,10 @@ export const sends = sqliteTable(
     /** SET NULL on delete: the record of the send stays, and db/queries.ts clears the recipient. */
     enquiryId: integer("enquiry_id").references(() => enquiries.id, { onDelete: "set null" }),
     time: integer("time").notNull(),
-    /** Signed-in username of the person whose click caused this attempt. */
+    /** Signed-in username of the person whose click caused this attempt, or AUTO_SENDER when nobody clicked. */
     sentBy: text("sent_by").notNull(),
+    /** Set only when the app sent this without a person: the enquiry's category, which the daily caps count. */
+    autoCategory: text("auto_category"),
     recipient: text("recipient"),
     transport: text("transport", { enum: ["mock", "gmail"] }).notNull(),
     state: text("state", { enum: SEND_STATES }).notNull(),
@@ -128,6 +139,42 @@ export const sends = sqliteTable(
   ],
 );
 export type Send = typeof sends.$inferSelect;
+
+export const SHADOW_OUTCOMES = ["unchanged", "wording", "wrong", "rejected", "automatic"] as const;
+export type ShadowOutcome = (typeof SHADOW_OUTCOMES)[number];
+
+/**
+ * What a person did with each reply that would have been sent automatically. No customer text. It outlives
+ * the enquiry, so deleting an enquiry cannot improve (or lose) a category's record.
+ *  unchanged  approved as drafted
+ *  wording    edited, and the person said the draft was right
+ *  wrong      edited otherwise, or marked wrong later
+ *  rejected   not used
+ *  automatic  sent with no person, so it is not evidence of anything until someone marks it wrong
+ */
+export const shadow = sqliteTable(
+  "shadow",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    enquiryId: integer("enquiry_id").references(() => enquiries.id, { onDelete: "set null" }),
+    time: integer("time").notNull(),
+    category: text("category").notNull(),
+    basis: text("basis").notNull(),
+    outcome: text("outcome", { enum: SHADOW_OUTCOMES }).notNull(),
+    by: text("by").notNull(),
+  },
+  (t) => [uniqueIndex("shadow_enquiry_idx").on(t.enquiryId), index("shadow_category_idx").on(t.category, t.time)],
+);
+
+/** The owner's switches for automatic sending. No row means off. `key` is a category, or "pause" for the pause-all. */
+export const autoSwitches = sqliteTable("auto_switches", {
+  key: text("key").primaryKey(),
+  on: integer("on", { mode: "boolean" }).notNull(),
+  /** Only replies decided after this count. Moves when the owner starts the count again. */
+  countFrom: integer("count_from").notNull().default(0),
+  changedAt: integer("changed_at").notNull(),
+  changedBy: text("changed_by").notNull(),
+});
 
 /** Metadata only. Never put enquiry text in this table. */
 export const aiCalls = sqliteTable("ai_calls", {

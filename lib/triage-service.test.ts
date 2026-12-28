@@ -96,6 +96,8 @@ describe("processEnquiry", () => {
       urgency: "low",
       summary: "Asks about parking.",
       missing_facts: ["Parking", "x".repeat(300), "  "],
+      exact_reply_id: null,
+      claims: [],
       draft_reply: "Thank you, our team will check and reply.",
       facts_answer_question: true,
     });
@@ -114,7 +116,9 @@ describe("processEnquiry", () => {
       urgency: "normal",
       summary: "Asks the price.",
       missing_facts: [],
+      exact_reply_id: null,
       draft_reply: "The main hall is R1,200 for 4 hours, Monday to Thursday.",
+      claims: [{ sentence: "The main hall is R1,200 for 4 hours, Monday to Thursday.", entry_ids: ["price-list-rand-vat-included-1"] }],
       facts_answer_question: true,
     });
     const out = await processEnquiry({ db, businessMd, config: realCfg(), sdk }, fx("T01"));
@@ -127,7 +131,9 @@ describe("processEnquiry", () => {
       urgency: "normal",
       summary: "Asks the price.",
       missing_facts: [],
+      exact_reply_id: null,
       draft_reply: "The main hall is R1,200 for 4 hours, Monday to Thursday.",
+      claims: [{ sentence: "The main hall is R1,200 for 4 hours, Monday to Thursday.", entry_ids: ["price-list-rand-vat-included-1"] }],
       facts_answer_question: true,
     });
     const input = {
@@ -141,14 +147,14 @@ describe("processEnquiry", () => {
   });
 
   it("flags spam that reads like a complaint instead of leaving it for bulk reject", async () => {
-    const sdk = sdkReturning({ category: "spam", urgency: "low", summary: "Spam.", missing_facts: [], draft_reply: "", facts_answer_question: true });
+    const sdk = sdkReturning({ category: "spam", urgency: "low", summary: "Spam.", missing_facts: [], draft_reply: "", exact_reply_id: null, claims: [], facts_answer_question: true });
     const input = { sender: "angry@example.com", subject: "Unacceptable", body: "I want a refund for the extra hour you charged." };
     const out = await processEnquiry({ db, businessMd, config: realCfg(), sdk }, input);
     expect(out).toMatchObject({ category: "spam", needs_person: true });
   });
 
   it("leaves ordinary spam unflagged so it can be rejected in bulk", async () => {
-    const sdk = sdkReturning({ category: "spam", urgency: "low", summary: "Spam.", missing_facts: [], draft_reply: "", facts_answer_question: true });
+    const sdk = sdkReturning({ category: "spam", urgency: "low", summary: "Spam.", missing_facts: [], draft_reply: "", exact_reply_id: null, claims: [], facts_answer_question: true });
     const input = { sender: "promo@example.com", subject: "You won", body: "Click here to claim your prize." };
     const out = await processEnquiry({ db, businessMd, config: realCfg(), sdk }, input);
     expect(out).toMatchObject({ category: "spam", needs_person: false });
@@ -181,6 +187,8 @@ describe("processEnquiry", () => {
       urgency: "normal",
       summary: "Asks the price.",
       missing_facts: [],
+      exact_reply_id: null,
+      claims: [],
       draft_reply: "The main hall costs R9,999 for four hours and we guarantee a full refund.",
       facts_answer_question: true,
     });
@@ -200,6 +208,8 @@ describe("processEnquiry", () => {
       urgency: "low",
       summary: "Asks about parking.",
       missing_facts: ["Parking"],
+      exact_reply_id: null,
+      claims: [],
       draft_reply: "Thank you, our team will check and reply.",
       facts_answer_question: false,
     });

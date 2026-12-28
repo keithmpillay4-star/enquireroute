@@ -1,7 +1,7 @@
 {
   "name": "enquireroute",
   "version": "0.1.0",
-  "description": "Drafts replies to customer enquiries with AI and puts a person in the loop: nothing is sent until someone approves it.",
+  "description": "Drafts replies to customer enquiries with AI and puts a person in the loop: nothing is sent until someone approves it, unless the owner switches on gated automatic sending.",
   "license": "MIT",
   "engines": {
     "node": ">=22"

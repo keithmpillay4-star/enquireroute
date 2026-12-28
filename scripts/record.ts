@@ -3,7 +3,7 @@
  *
  *   EVAL_CONFIRM_COST=yes npm run record
  *
- * Costs money (about $0.006 for 12 enquiries at the default prices). Needs ANTHROPIC_API_KEY.
+ * Costs money (roughly $0.01 for 12 enquiries at the default prices, an estimate). Needs ANTHROPIC_API_KEY.
  * Only invented fixture text is sent. The hold-out set is never recorded, so it stays unseen.
  */
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
