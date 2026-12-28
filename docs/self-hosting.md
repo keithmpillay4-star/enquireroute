@@ -46,6 +46,12 @@ TRUST_PROXY=1
 
 Keep n8n on the same machine and off the public internet. Do not use the shared `PUBLIC_DEMO_PASSCODE` preview mode for real data: it is one shared passcode for a throwaway demo.
 
+## Sending from a server
+
+Sending is off unless you set `SEND_MODE`. Before you turn it on anywhere but your own computer, remember that **anyone who can sign in can then email your customers as you.** Give each reviewer their own account, remove accounts you no longer need, keep `SEND_MAX_PER_HOUR` low, and protect `.env.local`: it holds a token that can send mail. The setup, and how to revoke it, is in [sending.md](sending.md).
+
+With Docker, the values come from `.env.local` like the others. Run `docker compose exec app npm run db:migrate` after updating, then `docker compose exec app npm run doctor` to see whether sending is on.
+
 ## Do
 
 - Run it on your own computer or a private network you control.
@@ -56,7 +62,7 @@ Keep n8n on the same machine and off the public internet. Do not use the shared 
 
 - Do not put it on a public server, a tunnel or a port forward without a login and HTTPS.
 - Do not start n8n with your Anthropic key in its environment.
-- Do not give any n8n workflow a credential that can send email. Drafting needs `gmail.drafts.create`. Inbox intake, follow-ups and threading also need `gmail.readonly` (it can read all your mail). Neither can send.
+- Do not give any n8n workflow a credential that can send email, and do not reuse the app's `gmail.send` token in n8n. Drafting needs `gmail.drafts.create`. Inbox intake, follow-ups and threading also need `gmail.readonly` (it can read all your mail). Neither can send.
 
 ## Checking your setup
 
@@ -64,7 +70,7 @@ Keep n8n on the same machine and off the public internet. Do not use the shared 
 npm run doctor
 ```
 
-Prints OK, WARN or FAIL for each setting (Node version, secret length, AI mode, database tables, owner password, hosts, retention, n8n). It never prints a secret.
+Prints OK, WARN or FAIL for each setting (Node version, secret length, AI mode, database tables, owner password, hosts, retention, sending, n8n). It never prints a secret.
 
 ## Docker
 

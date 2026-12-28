@@ -2,7 +2,8 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { DeleteAllForm } from "./DeleteAllForm";
-import { DeleteForm, ReviewForms } from "./ReviewForms";
+import { DeleteForm, ReviewForms, SuggestionForm, type SendOffer } from "./ReviewForms";
+import { ClearChecks, SendPanel, type Attempt } from "./SendPanel";
 
 const noop = async () => ({ error: null });
 
@@ -87,5 +88,62 @@ describe("form wiring", () => {
   it("the delete-all and delete-one checkboxes are required", () => {
     expect(renderToStaticMarkup(createElement(DeleteForm, { action: noop }))).toMatch(/type="checkbox"[^>]*required|required[^>]*type="checkbox"/);
     expect(renderToStaticMarkup(createElement(DeleteAllForm, { action: noop }))).toMatch(/type="checkbox"[^>]*required|required[^>]*type="checkbox"/);
+  });
+});
+
+describe("the forms that send", () => {
+  const send: SendOffer = { to: "a@example.com", subject: "Re: <b>Hall</b>", test: false, blocked: false, shown: { draft: "k1", edit: "k2", suggestion: "k3" } };
+  const forms = (over: Partial<SendOffer> = {}) =>
+    renderToStaticMarkup(createElement(ReviewForms, { actions: { approve: noop, edit: noop, reject: noop }, openedAt: 1, draft: "Hi", canApprove: true, send: { ...send, ...over } })) +
+    renderToStaticMarkup(createElement(SuggestionForm, { action: noop, openedAt: 1, send: { ...send, ...over } }));
+  const attempt: Attempt = { id: 1, label: "Not sent", error: "Google refused the sign-in", time: "t", by: "alex", to: "a@example.com", messageId: null };
+  const panel = (state: "sent" | "sending" | "failed" | "unknown", over: Partial<Attempt> = {}, retry: typeof noop | null = noop) =>
+    renderToStaticMarkup(createElement(SendPanel, { state, attempts: [{ ...attempt, ...over }], retry, test: false, to: "a@example.com", subject: "Re: Hall" }));
+
+  it("say that approving sends, to whom, and with what subject; every control is named", () => {
+    const html = forms();
+    expect(unlabelled(html)).toEqual([]);
+    expect(html).toContain(">Approve and send<");
+    expect(html).toContain("Approve and send the edited reply");
+    expect(html).toContain("Approve and send this suggestion");
+    expect(html).toContain("a@example.com");
+    expect(html).toContain("Re: &lt;b&gt;Hall&lt;/b&gt;");
+    expect(html).toMatch(/aria-describedby="send-note"/);
+    expect([...html.matchAll(/ id="([^"]+)"/g)].map((m) => m[1]).sort()).toEqual([...new Set([...html.matchAll(/ id="([^"]+)"/g)].map((m) => m[1]))].sort());
+  });
+
+  it("with sending off, nothing mentions sending", () => {
+    expect(review(true)).not.toMatch(/send/i);
+    expect(review(true)).toContain("Approve draft as written");
+    expect(renderToStaticMarkup(createElement(SuggestionForm, { action: noop, openedAt: 1 }))).toContain(">Approve this suggestion<");
+  });
+
+  it("uncleared checks disable all three approve buttons but not Reject; test mode says no email leaves", () => {
+    expect(forms({ blocked: true }).match(/<button[^>]*disabled/g)).toHaveLength(3);
+    expect(forms().match(/<button[^>]*disabled/g)).toBeNull();
+    expect(forms({ test: true })).toContain("no email leaves");
+    expect(forms({ test: true })).not.toContain("Approve and send");
+  });
+
+  it("a failed or uncertain send is announced and never reads as sent", () => {
+    for (const state of ["failed", "unknown"] as const) {
+      const html = panel(state);
+      expect(html).toContain('role="alert"');
+      expect(html).toContain("Retry sending");
+      expect(html).not.toContain("Reply sent");
+      expect(unlabelled(html)).toEqual([]);
+    }
+    expect(panel("unknown")).toMatch(/type="checkbox"[^>]*required|required[^>]*type="checkbox"/);
+    expect(panel("failed", {}, null)).not.toContain("<button");
+    expect(panel("sent", { label: "Sent", error: null })).toContain("Reply sent");
+    expect(panel("sent", { label: "Sent", error: null })).not.toContain("<button");
+    expect(panel("sent", { label: "Test only, no email sent", error: null })).not.toContain("Reply sent");
+  });
+
+  it("the checks form is named and goes away once cleared", () => {
+    const html = renderToStaticMarkup(createElement(ClearChecks, { action: noop, flags: ["One"], flagsKey: "k", clearedBy: null }));
+    expect(unlabelled(html)).toEqual([]);
+    expect(html).toContain("I have checked these");
+    expect(renderToStaticMarkup(createElement(ClearChecks, { action: noop, flags: ["One"], flagsKey: "k", clearedBy: "alex" }))).not.toContain("<button");
   });
 });

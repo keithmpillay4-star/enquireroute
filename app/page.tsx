@@ -18,6 +18,9 @@ import { SpamTray } from "../components/SpamTray";
 import { pendingSpam } from "../lib/spam";
 import { NOTICE_TEXT } from "../lib/notify-approval";
 import { requireOwner } from "../lib/session";
+import { sendStatus } from "../config";
+import { SendLog } from "../components/SendLog";
+import { latestByEnquiry, listSends } from "../lib/send/records";
 
 // With cacheComponents on, `export const dynamic` is not allowed. Instead the database
 // read sits behind connection() inside a Suspense boundary, so it runs per request and
@@ -30,6 +33,8 @@ async function ReviewList({ searchParams }: { searchParams: Promise<{ notice?: s
   const { counts, rows } = loadReviewData(db);
   const log = loadLogData(db, getConfig());
   const overview = summariseWaiting(rows);
+  const sending = sendStatus();
+  const sends = listSends(db, 50);
   return (
     <>
       {notice === "n8n-failed" ? (
@@ -37,20 +42,26 @@ async function ReviewList({ searchParams }: { searchParams: Promise<{ notice?: s
           {NOTICE_TEXT}
         </p>
       ) : null}
+      {sending.problem ? <p role="status" className="callout tag-warn mb-6">Sending is off: {sending.problem}.</p> : null}
       <section aria-label="Counts">
         <Counts counts={counts} needsPerson={overview.needsPerson} />
-        <CasesStrip stats={caseStats(listCases(db))} />
+        <CasesStrip stats={caseStats(listCases(db))} sending={sending.on} />
       </section>
       <div className="mt-12 grid gap-8 lg:gap-12 lg:grid-cols-[minmax(0,1fr)_16rem] lg:items-start">
         <section aria-label="Enquiries">
           <SpamTray count={pendingSpam(rows).length} action={rejectSpamAction} />
-          <EnquiryTable rows={rows} now={nowMs()} />
+          <EnquiryTable rows={rows} now={nowMs()} sends={latestByEnquiry(db)} />
         </section>
         <WaitingPanel overview={overview} />
       </div>
       <section aria-label="AI calls" className="mt-12">
         <AiCallsTable summary={log.summary} rows={log.rows} />
       </section>
+      {sending.on || sends.length > 0 ? (
+        <section aria-label="Send log" className="mt-4">
+          <SendLog rows={sends} now={nowMs()} />
+        </section>
+      ) : null}
       <DeleteAllForm action={deleteAllAction} />
     </>
   );

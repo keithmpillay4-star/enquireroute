@@ -27,7 +27,7 @@ const geistMono = Geist_Mono({
 
 export const metadata: Metadata = {
   title: "EnquireRoute",
-  description: "Review AI-drafted replies to customer enquiries. Drafts only; nothing is ever sent.",
+  description: "Review AI-drafted replies to customer enquiries. A person approves every reply before it can be sent.",
 };
 
 // Same request-time pattern as the pages: config is read behind connection() inside Suspense.

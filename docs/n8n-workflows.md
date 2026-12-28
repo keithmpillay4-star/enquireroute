@@ -2,9 +2,11 @@
 
 EnquireRoute ships nine importable n8n workflows in `n8n/`. The promise they all keep:
 
-> **Nothing is ever sent to a customer, and no shipped workflow holds a credential that can send email.**
+> **No workflow ever sends to a customer, and no shipped workflow holds a credential that can send email.**
 
-A test (`n8n/workflows.test.ts`) fails if any workflow gains a Gmail send or reply, an SMTP, mail or IMAP node, a credentials block, or a literal secret. Owner notices go to a channel that cannot reach customers, and carry **counts only, never customer text**.
+The app itself can send a reply when a signed-in person approves it, if its owner turned that on ([sending](sending.md)). That happens in the app, never in n8n. With it on, a reply a person approves is sent and the approval workflow is not called for it; replies approved by your `auto_draft` rules still become drafts through it.
+
+A test (`n8n/workflows.test.ts`) fails if any workflow gains a Gmail send or reply, an SMTP, mail or IMAP node, a node type or address the shipped workflows do not use, a credentials block, or a literal secret. Owner notices go to a channel that cannot reach customers, and carry **counts only, never customer text**.
 
 | Workflow | Trigger | What it does | Needs |
 |---|---|---|---|
@@ -27,6 +29,8 @@ A test (`n8n/workflows.test.ts`) fails if any workflow gains a Gmail send or rep
 3. Import `gmail-intake.workflow.json`, pick the credential on the Gmail node, publish.
 
 It re-reads the last 7 days each time and the app drops mail it has already taken in (it keeps a hash of the mail id, not the mail). So mail that arrived while the app was down is picked up later, and a deleted enquiry stays deleted. It reads at most 50 labelled emails per run.
+
+It also passes on each email's Message-ID, so a reply sent from the app can name the message it answers. If you imported this workflow before that was added, import it again before you turn sending on.
 
 Do not use `gmail.modify` or `gmail.compose`: both can send. In Google's testing mode the sign-in expires about every 7 days.
 

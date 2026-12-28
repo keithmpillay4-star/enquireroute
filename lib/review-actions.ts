@@ -3,7 +3,12 @@ import type { Db } from "../db/client";
 import { MAX_REASON_CHARS, MAX_REPLY_CHARS, MAX_REVIEW_SECONDS } from "./limits";
 import { decide, deleteAllEnquiries, deleteEnquiry, getEnquiry } from "../db/queries";
 
-export type FormState = { error: string | null; message?: string };
+export type FormState = {
+  error: string | null;
+  message?: string;
+  /** The typed reply, handed back when an approve-and-send was refused. */
+  finalReply?: string;
+};
 
 export type ActionResult = { ok: true } | { ok: false; error: string };
 

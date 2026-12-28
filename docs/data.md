@@ -9,7 +9,9 @@ Only when `AI_MODE=real`:
 - **The enquiry:** the sender (for example an email address), the subject and the body. The app sends these inside fenced markers so the model can tell them apart from instructions.
 - **The business facts:** the full contents of `business.md`. These are sent in the system prompt on every real call.
 
-In `AI_MODE=mock` (the default), **nothing is sent anywhere**. The mock rules run on your own machine.
+In `AI_MODE=mock` (the default), **nothing is sent to Anthropic**. The mock rules run on your own machine.
+
+If you turn on `SEND_MODE=gmail`, each reply a person approves goes to Google (Gmail) to be delivered: the recipient, subject, text and thread id.
 
 The app sends no tools to the model. The model can only return text in a fixed shape.
 
@@ -35,9 +37,11 @@ EnquireRoute does not use the Files API and does not have a zero data retention 
 
 - **The database:** `enquireroute.db` in the project folder by default (set `DB_PATH` to move it). It is git-ignored. It holds each enquiry's sender, subject, body, draft, final reply, reasons and decision time. It has **no expiry**. It stays until you delete it.
 - **The AI call log (`ai_calls` table):** metadata only: time, model, token counts, duration, success flag, error code, and a link to the enquiry. It holds **no enquiry text**. When an enquiry is deleted, its link is cleared and the log row stays.
+- **The send log (`sends` table, empty unless you turn sending on):** one row per attempt to send a reply: time, who pressed the button, the recipient's address, the result, an error code and Gmail's message id. It holds **no reply text**. When an enquiry is deleted, the address and the link are cleared and the rest of the row stays.
 - **Deleted text:** the database runs with `secure_delete` on and the write-ahead log is truncated after every delete, so deleted enquiry text is not left in `enquireroute.db` or `enquireroute.db-wal`. Backups or copies you made yourself are not touched.
 - **Gmail drafts already created by n8n are not removed by the app.** Deleting an enquiry here does not delete its draft in Gmail; delete those in Gmail yourself.
-- **Server logs:** the app logs error codes, not enquiry text.
+- **Emails you sent** stay in your Gmail Sent folder and with the customer. Deleting an enquiry here does not remove them.
+- **Server logs:** the app logs error codes, not enquiry text, addresses or tokens.
 
 ## 4. How to delete
 
@@ -54,7 +58,7 @@ EnquireRoute does not use the Files API and does not have a zero data retention 
 
 The workflows (n8n/*.workflow.json) were run end to end on a throwaway Gmail account with mock AI: one approved enquiry produced one draft in that account's Drafts folder. Nothing was sent.
 
-- **Gmail drafts** are created in the user's own Gmail account. They are drafts, not sent mail. Anyone with access to that account can see them. No permission the workflows ask for can send mail. Making drafts needs `gmail.drafts.create` only. Inbox intake, follow-ups and drafting inside the same thread also need `gmail.readonly`, which **can read all the mail in that account**, although the workflows only ask for labelled mail and for the thread ids and times of sent mail. See [n8n workflows](n8n-workflows.md).
+- **Gmail drafts** are created in the user's own Gmail account. They are drafts, not sent mail. Anyone with access to that account can see them. No permission the workflows ask for can send mail. (The app's own optional sending uses a separate `gmail.send` token: see [sending](sending.md).) Making drafts needs `gmail.drafts.create` only. Inbox intake, follow-ups and drafting inside the same thread also need `gmail.readonly`, which **can read all the mail in that account**, although the workflows only ask for labelled mail and for the thread ids and times of sent mail. See [n8n workflows](n8n-workflows.md).
 - **n8n execution data holds enquiry text unless you turn it off.** With n8n's defaults, every run is stored in its database (`tools\n8n\data\.n8n\database.sqlite`) with the full request, including the enquiry text, the draft and the `X-Desk-Secret` value. Two test runs made before the settings below were applied did store all three; that was found by reading the database.
 - **What fixes it (checked on this machine):** start n8n with `EXECUTIONS_DATA_SAVE_ON_SUCCESS=none` and `EXECUTIONS_DATA_SAVE_ON_ERROR=none`. After that, three further runs left no new execution rows. The `saveDataSuccessExecution: none` line in the workflow JSON files did not survive import (n8n dropped it from the stored settings), so the environment variables are what actually does the work.
 - **Leftovers:** with pruning on, n8n soft-deletes then removes old runs after about an hour. If you turn pruning off, delete old executions by hand or remove the database file in that folder while n8n is stopped.

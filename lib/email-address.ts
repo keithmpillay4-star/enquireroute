@@ -11,3 +11,8 @@ export const singleEmailSchema = z
 export function isSingleEmail(value: string): boolean {
   return singleEmailSchema.safeParse(value).success;
 }
+
+/** A plain Message-ID header value: "<left@right>", printable ASCII, no spaces or line breaks. */
+export function isMessageId(value: string): boolean {
+  return value.length <= 500 && /^<[!-;=?-~]+@[!-;=?-~]+>$/.test(value);
+}

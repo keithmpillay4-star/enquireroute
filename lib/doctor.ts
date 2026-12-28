@@ -6,6 +6,7 @@ import { MIN_SECRET_LENGTH, PLACEHOLDER_SECRET, usableSecret } from "./desk-secr
 import { authEnabled, extraHosts } from "./session-config";
 import { profileFrom } from "./profile";
 import { retentionDays } from "./retention";
+import { sendStatus } from "../config";
 
 export type Level = "ok" | "warn" | "fail";
 export type Finding = { level: Level; text: string };
@@ -22,7 +23,7 @@ export type DoctorInput = {
   n8nReachable: boolean | null;
 };
 
-const REQUIRED_TABLES = ["enquiries", "ai_calls", "sessions", "login_attempts", "users"];
+const REQUIRED_TABLES = ["enquiries", "ai_calls", "sessions", "login_attempts", "users", "sends"];
 
 export function diagnose(i: DoctorInput): Finding[] {
   const out: Finding[] = [];
@@ -82,6 +83,12 @@ export function diagnose(i: DoctorInput): Finding[] {
   if (hosts.length > 0 && e.COOKIE_SECURE !== "1") {
     add("warn", "ALLOWED_HOSTS is set but COOKIE_SECURE is not 1. Serve over HTTPS and set COOKIE_SECURE=1.");
   }
+
+  const sending = sendStatus(e);
+  if (sending.problem) add("fail", `${sending.problem}. Until then sending is off.`);
+  else if (!sending.on) add("ok", "Sending is off: approved replies are not sent from the app.");
+  else if (sending.config.mode === "mock") add("ok", "SEND_MODE is mock: approving records a test send. No email leaves.");
+  else add("warn", `SEND_MODE is gmail: approving a reply emails the customer, at most ${sending.config.maxPerHour} an hour.`);
 
   const days = retentionDays(e);
   if (days > 0) add("ok", `Enquiries are deleted after ${days} days.`);

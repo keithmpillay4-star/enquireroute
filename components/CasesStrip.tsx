@@ -1,10 +1,10 @@
 import type { CaseStats } from "../lib/cases";
 
 // From enquiry to quote to an answer. Counted from stored data; won and lost are marked by the owner.
-export function CasesStrip({ stats }: { stats: CaseStats }) {
+export function CasesStrip({ stats, sending = false }: { stats: CaseStats; sending?: boolean }) {
   if (stats.quoted === 0) return null;
   const items: [string, string | number][] = [
-    ["Quotes sent to drafts", stats.quoted],
+    [sending ? "Quotes approved" : "Quotes sent to drafts", stats.quoted],
     ["Waiting for an answer", stats.awaiting_answer],
     ...(stats.not_seen_sent ? ([["Not yet seen in sent mail", stats.not_seen_sent]] as [string, number][]) : []),
     ["Followed up", stats.followed_up],

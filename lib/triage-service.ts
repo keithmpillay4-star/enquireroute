@@ -17,7 +17,7 @@ import type { NotifyResult } from "./notify-approval";
 import { loadProfile, type Profile } from "./profile";
 import { looksLikeComplaint } from "./spam";
 import { usableSecret } from "./desk-secret";
-import { singleEmailSchema } from "./email-address";
+import { isMessageId, singleEmailSchema } from "./email-address";
 import { MAX_BODY_CHARS } from "./limits";
 
 /** Raw request cap in bytes: 10k chars of UTF-8 can be 4 bytes each, plus JSON overhead. */
@@ -29,6 +29,13 @@ const mailId = z
   .optional()
   .transform((s) => s || undefined);
 
+/** The email's own Message-ID header. An odd one is dropped, never a reason to refuse the mail. */
+const messageIdHeader = z
+  .string()
+  .optional()
+  .catch(undefined)
+  .transform((s) => (s && isMessageId(s.trim()) ? s.trim() : undefined));
+
 export const enquiryBodySchema = z.object({
   sender: singleEmailSchema,
   /** CR/LF become a space so a subject can never carry a header line. */
@@ -37,10 +44,11 @@ export const enquiryBodySchema = z.object({
   /** Optional mail ids from an inbox intake. Empty strings count as absent. */
   source_id: mailId,
   thread_id: mailId,
+  message_id: messageIdHeader,
 });
 
 /** The schema's output, with the mail ids optional so other intake routes can leave them out. */
-export type EnquiryInputData = { sender: string; subject: string; body: string; source_id?: string; thread_id?: string };
+export type EnquiryInputData = { sender: string; subject: string; body: string; source_id?: string; thread_id?: string; message_id?: string };
 
 export type AuthResult = "ok" | "denied" | "misconfigured";
 
@@ -122,6 +130,7 @@ export async function processEnquiry(
   const row = insertEnquiry(deps.db, {
     sourceId: input.source_id ?? null,
     threadId: input.thread_id ?? null,
+    messageIdHeader: input.message_id ?? null,
     receivedAt: opts.receivedAt ?? Date.now(),
     sender: input.sender,
     subject: input.subject,

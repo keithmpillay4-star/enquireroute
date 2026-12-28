@@ -2,7 +2,7 @@
 
 How EnquireRoute takes an enquiry from the inbox to a Gmail draft. Every name and message here is invented. The screenshots are in demo mode, which makes no AI calls.
 
-**Nothing is ever sent to a customer.** An approved reply becomes a draft, and you press Send yourself.
+**This walkthrough has sending off, the default.** An approved reply becomes a draft, and you press Send yourself. With [sending](sending.md) on, the approve button says "Approve and send" and emails the reply.
 
 ## In the app
 
@@ -52,7 +52,7 @@ Reads mail you labelled `enquiries` and passes it to the app, which takes each e
 
 `Approval webhook` → `Header matches` → `Create Gmail draft` → `Respond ok`
 
-The app calls this when you approve. A call without the shared secret gets `Respond 401` and nothing else happens. The only Gmail action is creating a draft.
+The app calls this when you approve (with sending off). A call without the shared secret gets `Respond 401` and nothing else happens. The only Gmail action is creating a draft.
 
 **Quote follow-ups** (daily at 09:00)
 
@@ -78,6 +78,7 @@ The owner notices carry counts only, never customer text. The two assistants cos
 - Tried: the intake and approval workflows, end to end with a throwaway Gmail account and demo-mode AI, on 2026-12-12.
 - Tried: the three notification workflows, run once each by hand against a local stand-in for the notification service.
 - **Not yet tried against real Gmail:** Gmail intake, drafting inside the same thread and the sent-mail check for follow-ups.
+- **Not yet tried against real Gmail:** sending from the app.
 - **Not yet tried with a model:** the two assistants.
 
 Setup steps are in [n8n setup](n8n-setup.md), and each workflow is described in [n8n workflows](n8n-workflows.md).

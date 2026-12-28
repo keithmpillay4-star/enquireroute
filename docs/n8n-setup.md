@@ -1,6 +1,6 @@
 # n8n setup
 
-Two workflows connect n8n to the app. Intake: n8n receives an enquiry and passes it to the app. Approval: when you approve a reply, the app tells n8n, and n8n creates a **Gmail draft**. Nothing is ever sent: there is no send node.
+Two workflows connect n8n to the app. Intake: n8n receives an enquiry and passes it to the app. Approval: when you approve a reply, the app tells n8n, and n8n creates a **Gmail draft**. n8n never sends anything: there is no send node. (The app can send a reply itself if you turn that on. It does not use n8n or this Gmail credential: see [sending](sending.md).)
 
 Checked against the installed n8n 2.49.9 in `tools\n8n` (read from its source, n8n was not started). Anything marked **UNVERIFIED** needs a real run.
 

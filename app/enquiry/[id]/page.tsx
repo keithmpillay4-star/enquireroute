@@ -7,14 +7,19 @@ import { getEnquiry } from "../../../db/queries";
 import { openedStamp, parseId } from "../../../lib/review-actions";
 import { formatReceived } from "../../../lib/review-data";
 import { categoryLabel, failureReason, STATUS_LABEL, urgencyLabel } from "../../../lib/labels";
-import { DeleteForm, ReviewForms } from "../../../components/ReviewForms";
+import { DeleteForm, ReviewForms, SuggestionForm, type SendOffer } from "../../../components/ReviewForms";
 import { loadProfile } from "../../../lib/profile";
 import { requireOwner } from "../../../lib/session";
 import { QuoteCard } from "../../../components/QuoteCard";
 import { loadBusinessMd } from "../../../lib/business-facts";
 import { caseView } from "../../../lib/cases";
 import { Letter } from "../../../components/Letter";
-import { approveAction, deleteAction, editAction, rejectAction, retryDraftAction, approveSuggestionAction, updateDetailsAction, outcomeAction } from "./actions";
+import { approveAction, deleteAction, editAction, rejectAction, retryDraftAction, approveSuggestionAction, updateDetailsAction, outcomeAction, clearFlagsAction, retrySendAction } from "./actions";
+import { sendStatus } from "../../../config";
+import { ClearChecks, SendPanel } from "../../../components/SendPanel";
+import { replySubject } from "../../../lib/after-approval";
+import { flagsCleared, flagsKey, flagsOn, shownKey } from "../../../lib/send/flags";
+import { sendError, sendLabel, sendsFor, stateOf } from "../../../lib/send/records";
 
 // Same pattern as app/page.tsx: the read happens behind connection() inside Suspense,
 // so it runs per request and is never cached or prerendered.
@@ -39,6 +44,28 @@ async function Detail({ params }: { params: Promise<{ id: string }> }) {
   } catch {
     // No business file: the page still works without a quote.
   }
+  const sending = sendStatus();
+  let flags: string[] = [];
+  if (sending.on && waiting) {
+    let facts: string | null = null;
+    try {
+      facts = loadBusinessMd();
+    } catch {
+      // flagsOn holds a quote it cannot check.
+    }
+    flags = flagsOn(getDb(), e, facts);
+  }
+  const cleared = flagsCleared(e, flags);
+  const send: SendOffer | undefined = sending.on && waiting
+    ? {
+        to: e.sender,
+        subject: replySubject(e.subject),
+        test: sending.config.mode === "mock",
+        blocked: !cleared,
+        shown: { draft: shownKey(e, e.draft, sending.config.mode), edit: shownKey(e, null, sending.config.mode), suggestion: shownKey(e, e.proposal, sending.config.mode) },
+      }
+    : undefined;
+  const attempts = sendsFor(getDb(), e.id);
   const dot = { waiting: "bg-warn", approved: "bg-accent", edited: "bg-edited", rejected: "bg-rejected", failed: "bg-danger" }[e.status];
   const decided = e.status === "approved" || e.status === "edited";
   const letterText = decided ? (e.finalReply ?? e.draft ?? "") : (e.draft ?? "");
@@ -84,10 +111,7 @@ async function Detail({ params }: { params: Promise<{ id: string }> }) {
                   {e.proposalReasons.map((r, i) => <li key={i}>{r}</li>)}
                 </ul>
               ) : null}
-              <form action={approveSuggestionAction.bind(null, String(e.id))} className="mt-3">
-                <input type="hidden" name="openedAt" value={openedAt} />
-                <button type="submit" className="btn btn-primary">Approve this suggestion</button>
-              </form>
+              <SuggestionForm action={approveSuggestionAction.bind(null, String(e.id))} openedAt={openedAt} send={send} />
               <p className="mt-2 text-[13px] text-ink-3">To change it first, use &ldquo;Edit the reply&rdquo;. Nothing is used until you approve it.</p>
             </section>
           ) : null}
@@ -128,6 +152,13 @@ async function Detail({ params }: { params: Promise<{ id: string }> }) {
               {failureReason(e.reasons) ? <p className="mt-1" data-field="failure-reason">Reason: {failureReason(e.reasons)}</p> : null}
               <p className="mt-1">Nothing was drafted. Reply to this sender yourself, or delete this enquiry.</p>
             </div>
+          ) : send && flags.length > 0 ? (
+            <ClearChecks
+              action={clearFlagsAction.bind(null, String(e.id))}
+              flags={flags}
+              flagsKey={flagsKey(flags)}
+              clearedBy={cleared ? e.flagsClearedBy : null}
+            />
           ) : e.needsPerson && !(decided && e.usedProposal) ? (
             <div role="note" className={`${note} border-warn`}>
               <p className="font-medium text-warn">{waiting && e.proposal ? "About the first draft" : "Check before approving"}</p>
@@ -149,6 +180,29 @@ async function Detail({ params }: { params: Promise<{ id: string }> }) {
             </form>
           ) : null}
 
+          {attempts.length > 0 ? (
+            <SendPanel
+              state={stateOf(attempts[0])}
+              attempts={attempts.map((s) => ({
+                id: s.id,
+                label: sendLabel(s),
+                error: stateOf(s) === "failed" || stateOf(s) === "unknown" ? sendError(s.errorCode) : null,
+                time: formatReceived(s.time),
+                by: s.sentBy,
+                to: s.recipient,
+                messageId: s.messageId,
+              }))}
+              retry={sending.on ? retrySendAction.bind(null, String(e.id)) : null}
+              test={sending.on && sending.config.mode === "mock"}
+              to={e.sender}
+              subject={replySubject(e.subject)}
+            />
+          ) : null}
+
+          {waiting && sending.problem ? (
+            <p role="note" className={`${note} border-warn`}>Sending is off: {sending.problem}. Approving will not send the reply.</p>
+          ) : null}
+
           {waiting ? (
             <section aria-label="Decide">
               <h3 className="mb-3 text-sm font-medium">Your decision</h3>
@@ -163,6 +217,7 @@ async function Detail({ params }: { params: Promise<{ id: string }> }) {
                 draft={e.proposal ?? e.draft ?? ""}
                 canApprove={Boolean(e.draft?.trim())}
                 suggested={Boolean(e.proposal)}
+                send={send}
               />
             </section>
           ) : e.status === "failed" ? null : (

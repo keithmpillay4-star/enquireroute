@@ -1,12 +1,14 @@
 # Contributing
 
-Thanks for helping. EnquireRoute is a small project with one strict rule: **nothing is ever sent to a customer.** A person approves every reply, and approved replies only become Gmail drafts. Changes that break that rule will not be merged.
+Thanks for helping. EnquireRoute is a small project with one strict rule: **nothing reaches a customer unless a signed-in person approved that exact reply.** Sending is off by default; with it off, approved replies only become Gmail drafts. Changes that break that rule will not be merged.
 
 ## Ground rules
 
 - **No real customer data, ever.** Fixtures, screenshots, issues and pull requests must use invented people and businesses. Do not paste real enquiries into an issue.
 - **No secrets.** Never commit `.env.local`, API keys, tokens or databases. `.env.example` holds placeholders only.
-- **No send path.** Do not add a Gmail send/reply node, an SMTP node, or a credential scope that can send. `n8n/workflows.test.ts` fails if you do.
+- **One send path.** Only `lib/send/service.ts` sends, and only the review page's actions call it. Do not call it from an API route, script, rule or AI module (`lib/send/boundary.test.ts` fails if you do), and never add automatic sending.
+- **n8n never sends.** Do not add a Gmail send/reply node, an SMTP node, or a credential scope that can send. `n8n/workflows.test.ts` fails if you do.
+- **No test sends real email.** Use `mockTransport()` or a fake `fetch`. The test setup blocks calls to Google.
 - **Be honest in docs.** New limits go in `docs/known-limits.md`. Do not claim legal compliance.
 
 ## Setup

@@ -1,3 +1,5 @@
+import { authEnabled } from "./lib/session-config";
+
 /**
  * All runtime configuration. The model id and prices live here and nowhere else.
  * Read lazily (a function, not a module constant) so tests can pass their own env.
@@ -76,4 +78,57 @@ export function getConfig(env: Record<string, string | undefined> = process.env)
     timeoutMs: num(env, "AI_TIMEOUT_MS", 30_000, "positive-int"),
     maxRetries: num(env, "AI_MAX_RETRIES", 1, "non-negative-int"),
   };
+}
+
+export type SendMode = "off" | "mock" | "gmail";
+
+export type GmailCredentials = { clientId: string; clientSecret: string; refreshToken: string };
+
+export type SendConfig =
+  | { mode: "off" }
+  | { mode: "mock"; maxPerHour: number }
+  /** Never log or echo `gmail`. */
+  | { mode: "gmail"; maxPerHour: number; gmail: GmailCredentials };
+
+export const DEFAULT_SEND_MAX_PER_HOUR = 10;
+/** The cap is a guard against mistakes, so it cannot be raised to a number that switches it off. */
+export const SEND_MAX_PER_HOUR_LIMIT = 100;
+
+/**
+ * Sending approved replies. Off unless SEND_MODE says otherwise. Throws ConfigError when it is asked
+ * for but not safe to use, and callers then treat it as off. The error text never contains a credential.
+ */
+export function getSendConfig(env: Record<string, string | undefined> = process.env): SendConfig {
+  const mode = (env.SEND_MODE ?? "").trim().toLowerCase() || "off";
+  if (mode === "off") return { mode };
+  if (mode !== "mock" && mode !== "gmail") throw new ConfigError('SEND_MODE must be "off", "mock" or "gmail"');
+  if (!authEnabled(env)) throw new ConfigError("SEND_MODE needs sign-in: add an account with npm run user -- add <name> and set REQUIRE_LOGIN=1");
+  const maxPerHour = num(env, "SEND_MAX_PER_HOUR", DEFAULT_SEND_MAX_PER_HOUR, "positive-int");
+  if (maxPerHour > SEND_MAX_PER_HOUR_LIMIT) throw new ConfigError(`SEND_MAX_PER_HOUR must be ${SEND_MAX_PER_HOUR_LIMIT} or less`);
+  if (mode === "mock") return { mode, maxPerHour };
+  // Demo mode never sends real mail: its drafts come from keyword rules or old recordings.
+  if (getConfig(env).mode !== "real") throw new ConfigError("SEND_MODE=gmail needs AI_MODE=real. In demo mode use SEND_MODE=mock");
+  if (env.PUBLIC_DEMO_PASSCODE?.trim()) throw new ConfigError("SEND_MODE=gmail cannot be used with PUBLIC_DEMO_PASSCODE");
+  const clientId = env.GMAIL_CLIENT_ID?.trim();
+  const clientSecret = env.GMAIL_CLIENT_SECRET?.trim();
+  const refreshToken = env.GMAIL_REFRESH_TOKEN?.trim();
+  if (!clientId || !clientSecret || !refreshToken) {
+    throw new ConfigError("SEND_MODE=gmail needs GMAIL_CLIENT_ID, GMAIL_CLIENT_SECRET and GMAIL_REFRESH_TOKEN");
+  }
+  return { mode, maxPerHour, gmail: { clientId, clientSecret, refreshToken } };
+}
+
+export type SendStatus =
+  | { on: true; config: Exclude<SendConfig, { mode: "off" }>; problem: null }
+  /** `problem` says why sending was asked for but is not available. */
+  | { on: false; config: null; problem: string | null };
+
+/** The same, without throwing: a bad setting means sending is off, and says why. */
+export function sendStatus(env: Record<string, string | undefined> = process.env): SendStatus {
+  try {
+    const config = getSendConfig(env);
+    return config.mode === "off" ? { on: false, config: null, problem: null } : { on: true, config, problem: null };
+  } catch (e) {
+    return { on: false, config: null, problem: e instanceof ConfigError ? e.message : "The send settings could not be read" };
+  }
 }

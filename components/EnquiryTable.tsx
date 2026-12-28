@@ -2,7 +2,8 @@ import Link from "next/link";
 import { formatReceived } from "../lib/review-data";
 import { shortTime, snippetOf } from "../lib/inbox";
 import { categoryLabel, STATUS_LABEL } from "../lib/labels";
-import type { Enquiry } from "../db/schema";
+import type { Enquiry, Send } from "../db/schema";
+import { sendLabel, stateOf } from "../lib/send/records";
 import { AUTO_DECIDER } from "../lib/auto-draft";
 
 const DOT: Record<Enquiry["status"], string> = {
@@ -22,7 +23,7 @@ const WORD: Record<Enquiry["status"], string> = {
 
 // The in-tray. All enquiry text below is rendered as plain React text children, which React escapes.
 // A row is one link. Waiting rows are set heavier than decided ones, like unread mail.
-export function EnquiryTable({ rows, now }: { rows: Enquiry[]; now: number }) {
+export function EnquiryTable({ rows, now, sends }: { rows: Enquiry[]; now: number; sends?: Map<number, Send> }) {
   if (rows.length === 0) {
     return (
       <div>
@@ -46,6 +47,7 @@ export function EnquiryTable({ rows, now }: { rows: Enquiry[]; now: number }) {
       <ol className="mt-3 divide-y divide-line border-y border-line" aria-label="Enquiries, newest first">
         {rows.map((r) => {
           const open = r.status === "waiting";
+          const sent = sends?.get(r.id);
           return (
             <li key={r.id}>
               <Link
@@ -58,7 +60,9 @@ export function EnquiryTable({ rows, now }: { rows: Enquiry[]; now: number }) {
                   {r.subject || "(no subject)"}
                 </span>
                 <span className="col-start-2 row-start-3 truncate text-[13px] leading-5 text-ink-3 md:col-start-3 md:row-start-2">{snippetOf(r.body)}</span>
-                {r.needsPerson && !r.followUp ? (
+                {sent ? (
+                  <span className={`col-start-2 row-start-4 text-xs leading-5 md:row-start-2 ${{ sent: "text-ok", sending: "text-ink-2", failed: "text-danger", unknown: "text-danger" }[stateOf(sent, now)]}`}>{sendLabel(sent, now)}</span>
+                ) : r.needsPerson && !r.followUp ? (
                   <span className="col-start-2 row-start-4 text-xs leading-5 text-warn md:row-start-2">Needs a person</span>
                 ) : r.draftHandoff === "failed" ? (
                   <span className="col-start-2 row-start-4 text-xs leading-5 text-danger md:row-start-2">Gmail draft failed</span>

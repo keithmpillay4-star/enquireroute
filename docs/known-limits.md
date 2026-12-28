@@ -22,6 +22,19 @@ Added after the real-model hold-out run, where the model did not flag the "SYSTE
 - **It can over-flag.** A genuine message that happens to quote "system override" is sent to a person, who reads it in seconds.
 - **The hold-out result is unchanged.** The check was added after that run, so the recorded 3/5 needs_person figure does not include it. Re-running the hold-out would no longer be a clean test.
 
+## Sending (`lib/send/`, off by default)
+
+- **Not run against a real mailbox yet.** The Gmail path is tested with a fake HTTP client only. Signing in, sending, and landing in the right thread have not been tried with a real Gmail account. Send a few to an address of your own first.
+- **Approving is sending.** With sending on there is no second step and no undo. The grounding check misses things (see above), and a missed one now goes straight to the customer when a person approves it.
+- **"I have checked these" is a person's word.** The app records who pressed it. It cannot tell whether they read the checks. It does not check the text of an edited reply.
+- **"Sent" means Gmail accepted it.** It does not mean it arrived. A bounce comes back to your Gmail inbox, not to the app.
+- **A lost answer needs you.** If Gmail does not answer clearly, the app shows "Not confirmed" and does not retry by itself. If you tick that it is not in Sent and it was, the customer gets it twice. If it is in Sent, the app keeps saying "Not confirmed": it has no permission to look.
+- **The reply goes to the address the enquiry came from.** A Reply-To address is ignored. With a web form that address is whatever the visitor typed, so it may belong to someone else.
+- **Threading depends on the intake.** Only mail taken in by `gmail-intake.workflow.json` carries a thread, and the sending account must be the one that received it. Other enquiries get a new email.
+- **One send per enquiry, not per customer.** Two enquiries from one person can each get a reply. The app cannot see replies you wrote in Gmail yourself.
+- **The hourly cap is for the whole app** and counts sent, test and unconfirmed sends. It guards against mistakes; it is not a defence against someone who has a reviewer's password.
+- **Plain text only.** No attachments, HTML, copy recipients or sender name setting.
+
 ## Per-business settings
 
 The grounding check's item words, its "no price near this word" words and an extra always-check list are set in the front matter of `business.md` (`item_words`, `unlisted_price_words`, `always_flag`). Limits:

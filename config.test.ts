@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ConfigError, getConfig } from "./config";
+import { ConfigError, getConfig, getSendConfig, sendStatus } from "./config";
 
 const err = (env: Record<string, string>) => {
   try {
@@ -54,6 +54,40 @@ describe("getConfig numeric settings", () => {
       throw new Error("expected throw");
     } catch (e) {
       expect((e as ConfigError).code).toBe("bad_config");
+    }
+  });
+});
+
+describe("getSendConfig", () => {
+  const live = { SEND_MODE: "gmail", REQUIRE_LOGIN: "1", AI_MODE: "real", ANTHROPIC_API_KEY: "k", GMAIL_CLIENT_ID: "id", GMAIL_CLIENT_SECRET: "sec", GMAIL_REFRESH_TOKEN: "tok" };
+
+  it("is off by default, and off when blank", () => {
+    expect(getSendConfig({})).toEqual({ mode: "off" });
+    expect(getSendConfig({ SEND_MODE: " " })).toEqual({ mode: "off" });
+    expect(sendStatus({})).toEqual({ on: false, config: null, problem: null });
+  });
+
+  it("reads the mock and gmail settings", () => {
+    expect(getSendConfig({ SEND_MODE: "mock", REQUIRE_LOGIN: "1" })).toEqual({ mode: "mock", maxPerHour: 10 });
+    expect(getSendConfig({ ...live, SEND_MAX_PER_HOUR: "3" })).toMatchObject({ mode: "gmail", maxPerHour: 3 });
+  });
+
+  it("stays off, with a reason and no credential in it, when anything is missing or unsafe", () => {
+    for (const bad of [
+      { SEND_MODE: "true" },
+      { SEND_MODE: "mock" },
+      { ...live, REQUIRE_LOGIN: "" },
+      { ...live, AI_MODE: "mock" },
+      { ...live, GMAIL_REFRESH_TOKEN: "" },
+      { ...live, PUBLIC_DEMO_PASSCODE: "x" },
+      { ...live, SEND_MAX_PER_HOUR: "0" },
+      { ...live, SEND_MAX_PER_HOUR: "101" },
+      { ...live, SEND_MAX_PER_HOUR: "lots" },
+    ]) {
+      const s = sendStatus(bad);
+      expect(s.on).toBe(false);
+      expect(s.problem).toBeTruthy();
+      expect(s.problem).not.toMatch(/\btok\b|\bsec\b/);
     }
   });
 });

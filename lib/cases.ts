@@ -218,6 +218,7 @@ export function draftFollowUps(db: Db, now: number = Date.now(), days: number = 
       needsPerson: true,
       reasons: [`Follow-up: no reply to your quote after ${days} day(s). Check that they have not answered another way.`, threaded(c) ? "Check that the message you sent in this conversation included the price." : "Counted from your approval: check that you did send the quote."],
       threadId: last.threadId,
+      messageIdHeader: last.messageIdHeader,
       caseId: c.id,
       followUp: true,
     }).run();

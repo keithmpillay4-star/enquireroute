@@ -55,6 +55,13 @@ export const enquiries = sqliteTable(
     caseId: integer("case_id"),
     /** True for a follow-up the app drafted: there is no new message from the customer. */
     followUp: integer("follow_up", { mode: "boolean" }),
+    /** The Message-ID header of the customer's email, so a sent reply can name it (In-Reply-To). */
+    messageIdHeader: text("message_id_header"),
+    /** A person cleared the flags on this enquiry, so its reply may be sent. Only used when sending is on. */
+    flagsClearedAt: integer("flags_cleared_at"),
+    flagsClearedBy: text("flags_cleared_by"),
+    /** Fingerprint of the flags that were cleared. New or changed flags do not match it. */
+    flagsClearedFor: text("flags_cleared_for"),
   },
   (t) => [index("enquiries_status_idx").on(t.status), uniqueIndex("enquiries_source_idx").on(t.sourceId)],
 );
@@ -87,6 +94,40 @@ export const seenMail = sqliteTable("seen_mail", {
   sourceHash: text("source_hash").primaryKey(),
   time: integer("time").notNull(),
 });
+
+export const SEND_STATES = ["sending", "sent", "failed", "unknown"] as const;
+export type SendState = (typeof SEND_STATES)[number];
+
+/**
+ * One row per attempt to send an approved reply. Never the reply text.
+ *  sending  claimed, the provider has not answered yet
+ *  sent     the provider accepted it and gave a message id
+ *  failed   it certainly did not go out
+ *  unknown  no clear answer: it may have gone out, so it is never retried without a person checking
+ */
+export const sends = sqliteTable(
+  "sends",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    /** SET NULL on delete: the record of the send stays, and db/queries.ts clears the recipient. */
+    enquiryId: integer("enquiry_id").references(() => enquiries.id, { onDelete: "set null" }),
+    time: integer("time").notNull(),
+    /** Signed-in username of the person whose click caused this attempt. */
+    sentBy: text("sent_by").notNull(),
+    recipient: text("recipient"),
+    transport: text("transport", { enum: ["mock", "gmail"] }).notNull(),
+    state: text("state", { enum: SEND_STATES }).notNull(),
+    messageId: text("message_id"),
+    errorCode: text("error_code"),
+    finishedAt: integer("finished_at"),
+  },
+  (t) => [
+    // The guarantee against sending twice: one live, sent or uncertain row per enquiry. Failed rows do not count.
+    uniqueIndex("sends_once_idx").on(t.enquiryId).where(sql`state <> 'failed'`),
+    index("sends_time_idx").on(t.time),
+  ],
+);
+export type Send = typeof sends.$inferSelect;
 
 /** Metadata only. Never put enquiry text in this table. */
 export const aiCalls = sqliteTable("ai_calls", {

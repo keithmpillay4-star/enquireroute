@@ -3,7 +3,7 @@ name: Feature request
 about: Suggest an improvement
 ---
 
-**Reminder:** nothing may be sent to a customer without a person's approval, and no workflow may hold a credential that can send email.
+**Reminder:** nothing may be sent to a customer without a signed-in person approving that reply, and no n8n workflow may hold a credential that can send email.
 
 ## The problem you want solved
 

@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
@@ -258,5 +258,68 @@ describe("quote follow-up workflow", () => {
     expect(body).toContain("thread_id: i.json.threadId");
     expect(body).not.toMatch(/subject|text|html|from|\bto:/);
     expect(read("followups.workflow.json")).not.toMatch(/"credentials"/);
+  });
+});
+
+/**
+ * The app can send an approved reply when its owner turns that on (lib/send). n8n never may: sending
+ * belongs behind a signed-in person's click, and a workflow has no such person. This is an allow list
+ * over every file in the folder, so a new workflow or an unknown node type fails until someone looks at it.
+ */
+const ALLOWED_TYPES = new Set([
+  "@n8n/n8n-nodes-langchain.agent",
+  "@n8n/n8n-nodes-langchain.chatTrigger",
+  "@n8n/n8n-nodes-langchain.lmChatAnthropic",
+  "@n8n/n8n-nodes-langchain.toolHttpRequest",
+  "n8n-nodes-base.gmail",
+  "n8n-nodes-base.httpRequest",
+  "n8n-nodes-base.if",
+  "n8n-nodes-base.respondToWebhook",
+  "n8n-nodes-base.scheduleTrigger",
+  "n8n-nodes-base.webhook",
+]);
+const ALLOWED_GMAIL = new Set(["draft/create", "message/getAll"]);
+const ALLOWED_URLS = new Set([
+  "={{ $env.NTFY_TOPIC_URL }}",
+  "http://127.0.0.1:3000/api/agent/case",
+  "http://127.0.0.1:3000/api/agent/proposal",
+  "http://127.0.0.1:3000/api/followups",
+  "http://127.0.0.1:3000/api/triage",
+  "http://127.0.0.1:3000/api/waiting",
+  "http://127.0.0.1:3000/api/waiting?overdue=1",
+]);
+
+function waysToSend(w: Workflow): string[] {
+  const out: string[] = [];
+  for (const n of w.nodes) {
+    if (!ALLOWED_TYPES.has(n.type)) out.push(`${n.name}: node type ${n.type}`);
+    if (n.type === "n8n-nodes-base.gmail" && !ALLOWED_GMAIL.has(`${n.parameters.resource}/${n.parameters.operation}`)) {
+      out.push(`${n.name}: Gmail ${n.parameters.resource}/${n.parameters.operation}`);
+    }
+    if (/httpRequest$/i.test(n.type) && !ALLOWED_URLS.has(String(n.parameters.url))) out.push(`${n.name}: calls ${n.parameters.url}`);
+  }
+  return out;
+}
+
+describe("no n8n workflow can send email", () => {
+  const all = readdirSync(__dirname).filter((f) => f.endsWith(".json"));
+
+  it("holds for every workflow file in the folder", () => {
+    expect(all).toHaveLength(9);
+    for (const f of all) {
+      expect(waysToSend(load(f)), f).toEqual([]);
+      expect(read(f), f).not.toMatch(/"credentials"/);
+    }
+  });
+
+  it("the check catches each way a workflow could gain a send", () => {
+    const base = load("approval.workflow.json");
+    const plus = (type: string, parameters: Record<string, unknown> = {}) => waysToSend({ ...base, nodes: [...base.nodes, { name: "New", type, parameters }] });
+    for (const operation of ["send", "reply", "sendAndWait"]) expect(plus("n8n-nodes-base.gmail", { resource: "message", operation })).toHaveLength(1);
+    expect(plus("n8n-nodes-base.gmail", { resource: "draft", operation: "send" })).toHaveLength(1);
+    expect(plus("n8n-nodes-base.gmail", {})).toHaveLength(1); // the node's default is to send
+    for (const type of ["n8n-nodes-base.emailSend", "n8n-nodes-base.sendGrid", "n8n-nodes-base.microsoftOutlook", "n8n-nodes-base.gmailTool", "n8n-nodes-base.code"]) expect(plus(type)).toHaveLength(1);
+    expect(plus("n8n-nodes-base.httpRequest", { url: "https://gmail.googleapis.com/gmail/v1/users/me/messages/send" })).toHaveLength(1);
+    expect(plus("n8n-nodes-base.httpRequest", { url: "http://127.0.0.1:3000/enquiry/1" })).toHaveLength(1);
   });
 });

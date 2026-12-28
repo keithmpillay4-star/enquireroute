@@ -7,7 +7,7 @@ import type { FormState } from "../lib/review-actions";
 type Action = (prev: FormState, form: FormData) => Promise<FormState>;
 const initial: FormState = { error: null };
 
-function ErrorLine({ id, state }: { id: string; state: FormState }) {
+export function ErrorLine({ id, state }: { id: string; state: FormState }) {
   return state.error ? (
     <p id={id} role="alert" className="callout tag-danger mt-3">
       {state.error}
@@ -21,6 +21,46 @@ export type ReviewActions = {
   reject: Action;
 };
 
+/** Present when approving also sends (SEND_MODE on). */
+export type SendOffer = {
+  to: string;
+  subject: string;
+  /** SEND_MODE=mock: nothing really leaves. */
+  test: boolean;
+  /** The checks have not been cleared, so approving is not possible yet. */
+  blocked: boolean;
+  /** Tie the click to what the page showed (lib/send/flags.ts). */
+  shown: { draft: string; edit: string; suggestion: string };
+};
+
+/** Who gets the email and what it is called, next to the button that sends it. */
+export function SendNote({ id, send }: { id: string; send: SendOffer }) {
+  return (
+    <div id={id} className="mb-3 text-[13px] text-ink-2">
+      {send.blocked ? <p className="text-warn">Clear the checks before you approve.</p> : null}
+      <p className="break-words">{send.test ? "Test mode: no email leaves. It would go to " : "Approving sends this now to "}<span className="break-words text-ink">{send.to}</span></p>
+      <p className="break-words">Subject: <span className="text-ink">{send.subject}</span></p>
+      {send.test ? null : <p>You cannot take it back.</p>}
+    </div>
+  );
+}
+
+/** The suggested reply's own approve button. */
+export function SuggestionForm({ action, openedAt, send }: { action: Action; openedAt: number; send?: SendOffer }) {
+  const [state, act, pending] = useActionState(action, initial);
+  return (
+    <form action={act} className="mt-3">
+      <input type="hidden" name="openedAt" value={openedAt} />
+      {send ? <input type="hidden" name="shown" value={send.shown.suggestion} /> : null}
+      {send ? <SendNote id="suggestion-send-note" send={send} /> : null}
+      <button type="submit" disabled={pending || send?.blocked} aria-describedby={send ? "suggestion-send-note" : undefined} className="btn btn-primary">
+        {!send ? "Approve this suggestion" : send.test ? "Approve and test send" : "Approve and send this suggestion"}
+      </button>
+      <ErrorLine id="suggestion-error" state={state} />
+    </form>
+  );
+}
+
 /**
  * Action forms for a waiting enquiry. `openedAt` (epoch ms, set when the page was
  * rendered) travels in a hidden field so the server can work out review_seconds.
@@ -33,6 +73,7 @@ export function ReviewForms({
   draft,
   canApprove,
   suggested = false,
+  send,
 }: {
   actions: ReviewActions;
   openedAt: number;
@@ -40,23 +81,28 @@ export function ReviewForms({
   canApprove: boolean;
   /** A suggestion is shown, so approving the first draft is no longer the main action. */
   suggested?: boolean;
+  send?: SendOffer;
 }) {
   const [aState, aAct, aPending] = useActionState(actions.approve, initial);
   const [eState, eAct, ePending] = useActionState(actions.edit, initial);
   const [rState, rAct, rPending] = useActionState(actions.reject, initial);
   const pending = aPending || ePending || rPending;
   const hidden = <input type="hidden" name="openedAt" value={openedAt} />;
+  const draftLabel = suggested ? "Approve the first draft instead" : "Approve draft as written";
+  const sendLabel = send?.test ? "Approve and test send" : "Approve and send";
   return (
     <div className="card p-5">
+      {send ? <SendNote id="send-note" send={send} /> : null}
       <form action={aAct}>
         {hidden}
+        {send ? <input type="hidden" name="shown" value={send.shown.draft} /> : null}
         <button
           type="submit"
-          disabled={!canApprove || pending}
-          aria-describedby={!canApprove ? "no-draft-note" : undefined}
+          disabled={!canApprove || pending || send?.blocked}
+          aria-describedby={!canApprove ? "no-draft-note" : send ? "send-note" : undefined}
           className={`btn h-11 w-full ${suggested ? "btn-secondary" : "btn-primary"}`}
         >
-          {suggested ? "Approve the first draft instead" : "Approve draft as written"}
+          {!send ? draftLabel : suggested ? `${sendLabel} first draft` : sendLabel}
         </button>
         {!canApprove ? (
           <p id="no-draft-note" className="mt-2 text-xs text-ink-3">There is no draft to approve.</p>
@@ -66,10 +112,11 @@ export function ReviewForms({
 
       <details className="group mt-4 border-t border-line pt-1" open={eState.error ? true : undefined}>
         <summary className="h-11 cursor-pointer rounded-sm text-sm font-medium leading-[44px] hover:text-accent">
-          Edit the reply, then approve
+          {send ? "Edit the reply, then approve and send" : "Edit the reply, then approve"}
         </summary>
         <form action={eAct} className="pb-3">
           {hidden}
+          {send ? <input type="hidden" name="shown" value={send.shown.edit} /> : null}
           <label htmlFor="finalReply" className="block text-[13px] text-ink-2">Edited reply</label>
           <textarea
             id="finalReply"
@@ -77,13 +124,13 @@ export function ReviewForms({
             required
             maxLength={MAX_REPLY_CHARS}
             rows={12}
-            defaultValue={draft}
+            defaultValue={eState.finalReply ?? draft}
             aria-invalid={eState.error ? true : undefined}
             aria-describedby={eState.error ? "edit-error" : undefined}
             className="field mt-2 bg-paper font-serif text-[15px] leading-6"
           />
-          <button type="submit" disabled={pending} className="btn btn-secondary mt-3">
-            Approve edited reply
+          <button type="submit" disabled={pending || send?.blocked} aria-describedby={send ? "send-note" : undefined} className="btn btn-secondary mt-3">
+            {send ? `${sendLabel} the edited reply` : "Approve edited reply"}
           </button>
           <ErrorLine id="edit-error" state={eState} />
         </form>

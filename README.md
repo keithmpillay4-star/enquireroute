@@ -2,9 +2,9 @@
 
 [![CI](https://github.com/keithmpillay4-star/enquireroute/actions/workflows/ci.yml/badge.svg)](https://github.com/keithmpillay4-star/enquireroute/actions/workflows/ci.yml)
 
-EnquireRoute helps a small business clear its enquiry inbox. An AI step sorts each enquiry and drafts a reply. A person reads the draft, then approves, edits or rejects it. **Nothing is ever sent to a customer.** The app has no send step.
+EnquireRoute helps a small business clear its enquiry inbox. An AI step sorts each enquiry and drafts a reply. A person reads the draft, then approves, edits or rejects it. **Sending is off by default:** an approved reply is only saved, or becomes a Gmail draft if you connect n8n. If you turn [sending](#sending-replies-optional-off-by-default) on, approving a reply sends it. Only a signed-in person can do that, one reply at a time.
 
-Owners can optionally set [business rules](#business-rules-optional) so that routine replies with no doubts become Gmail drafts without that in-app step. It is off by default.
+Owners can optionally set [business rules](#business-rules-optional) so that routine replies with no doubts become Gmail drafts without that in-app step. It is off by default, and those rules can never send.
 
 ## The problem
 
@@ -39,11 +39,24 @@ Off by default. To turn it on, remove the `#` from this line at the top of `busi
 auto_draft: general, pricing
 ```
 
-An enquiry in one of those categories then becomes a Gmail draft without in-app approval, and only if all of these hold: the model says the business facts answer it with nothing missing, the grounding check finds nothing (booking words are allowed only in a clause copied word for word from the facts), and the injection check is quiet. Complaints and spam never qualify. The app records the decider as `auto (rules)`. **Nothing is sent:** you still press Send in Gmail, and you should read the draft first. The checks have known gaps ([known limits](docs/known-limits.md)).
+An enquiry in one of those categories then becomes a Gmail draft without in-app approval, and only if all of these hold: the model says the business facts answer it with nothing missing, the grounding check finds nothing (booking words are allowed only in a clause copied word for word from the facts), and the injection check is quiet. Complaints and spam never qualify. The app records the decider as `auto (rules)`. **These rules never send**, even with sending on: you still press Send in Gmail, and you should read the draft first. The checks have known gaps ([known limits](docs/known-limits.md)).
 
 On the 12 sample enquiries these rules draft 3 (T01, T07, T11) and none of the hold-out or hidden-instruction cases; a test asserts both. That is a test of the rules on recorded answers, not a measurement of time saved.
 
 If n8n cannot create a draft, the enquiry is marked **Gmail draft failed** and has a retry button.
+
+## Sending replies (optional, off by default)
+
+With `SEND_MODE` on, **Approve** becomes **Approve and send**. The button shows the recipient and subject, and one click approves the reply and emails it. There is no second step.
+
+- **Only a person can send.** Sign-in must be on, and each send belongs to one click by one signed-in reviewer. The AI, the business rules, webhooks and n8n have no way to send; tests check this.
+- **Only to the sender of that enquiry**, in the same mail thread when the enquiry came from Gmail. There is no field for another address.
+- **Checks come first.** An enquiry marked for a person, marked as spam, holding a quote back, or with a failed check cannot be approved until someone presses **I have checked these**. A new check that appears later blocks it again.
+- **Once.** A database rule allows one send per enquiry. If Gmail gives no clear answer, the app says **Not confirmed** and will not try again until you say you looked in your Sent folder.
+- **Failures show.** A reply that did not go out stays approved, says **Not sent** with the reason, and has a retry button. Every attempt is in the send log.
+- **At most 10 an hour** unless you change `SEND_MAX_PER_HOUR`.
+
+`SEND_MODE=mock` shows the whole flow and sends nothing. `SEND_MODE=gmail` sends through Gmail with one permission, `gmail.send`. **It has been tested against a fake Gmail only, not a real mailbox yet.** Setup and how to switch it off: [docs/sending.md](docs/sending.md).
 
 ## From enquiry to quote
 
@@ -54,7 +67,7 @@ For a price or booking question the app keeps one **case** per conversation and 
 - Once a quote goes out, the case is marked quoted. With no reply `FOLLOW_UP_DAYS` (default 3) after it was sent (seen in Gmail's sent mail; for enquiries that did not come from Gmail, after your approval), **one** follow-up draft appears for review (`followups.workflow.json`).
 - You mark whether they booked. The list shows quotes waiting, booked, not booked and the median hours from enquiry to quote.
 
-Every message still needs your approval, and still only becomes a Gmail draft. A date on your own `quote_holidays` list is not priced, so keep that list up to date. Whether a date is free is **not** checked. No time saving has been measured yet.
+Every message still needs your approval. It then becomes a Gmail draft, or is sent if you turned sending on. A date on your own `quote_holidays` list is not priced, so keep that list up to date. Whether a date is free is **not** checked. No time saving has been measured yet.
 
 ## Saving more time (optional n8n parts)
 
@@ -140,13 +153,15 @@ Measured time from clone to a working demo: about 35 seconds of command time (a 
                   Review page (/ and /enquiry/[id])
                     approve, edit, or reject (reason needed)
                                 |  approve only
-                                v
-                  n8n approval workflow (run end to end
-                  with a throwaway Gmail account)
-                                |
-                                v
-                  Gmail DRAFT in your own Gmail account
-                  (there is no send step anywhere)
+                 +--------------+---------------+
+                 | SEND_MODE off (default)      | SEND_MODE on
+                 v                              v
+   n8n approval workflow             The app sends that one reply
+   (run end to end with a            to the enquiry's sender
+   throwaway Gmail account)          (not yet run against a
+                 |                   real mailbox)
+                 v
+   Gmail DRAFT in your own account
 ```
 
 Every AI call the app makes writes one row to `ai_calls` (the optional n8n research assistant adds a row without token counts for each suggestion it saves; the inbox assistant is not logged). That row holds metadata only: time, model, token counts, duration, success, and an error code. The `/` page shows these rows.
@@ -185,13 +200,14 @@ The test set is small and invented. Each result file states its sample size. One
 ## Security and privacy
 
 - **"Treat enquiry text as data" is a prompt instruction, not a guarantee.** The prompt tells the model to ignore instructions inside the enquiry, and enquiry text is fenced between markers. A model can still be pushed into odd output.
-- **The real protection is no tools plus human approval.** The AI can only return text that matches a schema. It cannot send mail, change records or call anything. A person approves every reply (unless you turn on [business rules](#business-rules-optional), where a person still sends it from Gmail), and the grounding check flags drafts that use facts not in `business.md`.
+- **The real protection is no tools plus human approval.** The AI can only return text that matches a schema. It cannot send mail, change records or call anything. With sending on, a person approving a reply is what sends it, so that read is the last check. A person approves every reply (unless you turn on [business rules](#business-rules-optional), where a person still sends it from Gmail), and the grounding check flags drafts that use facts not in `business.md`.
 - **Localhost only by default.** The dev and start scripts bind to `127.0.0.1`, and the app rejects any Host name other than localhost.
 - **Sign-in for named reviewers.** `npm run user -- add <name>` creates an account and `REQUIRE_LOGIN=1` turns sign-in on. Every page and every action then needs a sign-in (scrypt hashing, `HttpOnly` `SameSite=Strict` session cookie, a growing delay after repeated wrong tries per address and per username), and every decision records who made it. Without it the app answers only on localhost, and it refuses to serve any other host name (`ALLOWED_HOSTS`). No sign-up page, roles or password-reset email: whoever runs commands on the server manages the accounts. See [docs/self-hosting.md](docs/self-hosting.md).
 - **Shared secret for machines.** `/api/triage` and `/api/waiting` need the `X-Desk-Secret` header, which a sign-in does not replace. The app refuses every request if the secret is unset, blank or still `change-me`.
 - **Retention.** Enquiries are deleted after 90 days by default (`RETENTION_DAYS`).
-- **Nothing is sent to a customer.** Approved replies become Gmail drafts only. A test fails if any n8n workflow gains a send, reply, SMTP or mail node.
-- **Keys stay local.** `ANTHROPIC_API_KEY` goes only in `.env.local`, which git ignores. `.env.example` holds placeholders.
+- **Sending is off by default.** Until you set `SEND_MODE`, the app cannot email anyone. When it is on, only a signed-in person can send an approved reply, one at a time, to that enquiry's sender ([how](#sending-replies-optional-off-by-default)).
+- **n8n never sends to a customer.** A test allows only the node types, Gmail actions and addresses the shipped workflows use, so it fails if any workflow gains a way to send mail. Another test fails if an API route, script or AI module can reach the app's send code.
+- **Keys stay local.** `ANTHROPIC_API_KEY` and the optional `GMAIL_*` values go only in `.env.local`, which git ignores. `.env.example` holds placeholders.
 - **No HTML from enquiries.** Enquiry text is shown as plain text.
 
 Read [docs/data.md](docs/data.md) for what is stored and sent.
@@ -205,11 +221,12 @@ The full list is in [docs/known-limits.md](docs/known-limits.md). In short:
 - The grounding check cannot see the enquiry, so it sometimes flags a harmless repeat of the customer's own date or price.
 - Words such as "confirmed" and "refund" are always flagged, even when they repeat a real policy. Some drafts will need a person for that reason alone.
 - The test set is small and there is one invented business. The results do not show how the tool does on a real inbox.
+- Sending through Gmail has not been run against a real mailbox.
 - The n8n and Gmail part was tested once, on a throwaway Gmail account, with mock AI. Google's sign-in for an app in testing mode expires after about 7 days (see [docs/n8n-setup.md](docs/n8n-setup.md)).
 
 ## Roadmap
 
-Built so far: Shopify order-note intake, sign-in with named reviewer accounts, retention, per-business settings, reply templates (in `business.md`), a spam tray with bulk reject, export (`npm run export`), `npm run doctor`, the overdue, digest and complaint-alert n8n workflows, and a Docker setup. Not built yet, in rough order: more intake channels (Google Form, IMAP), custom categories, and turning an edit into a saved template or fact. Contributions are welcome; read [CONTRIBUTING.md](CONTRIBUTING.md) first.
+Built so far: Shopify order-note intake, sign-in with named reviewer accounts, retention, per-business settings, reply templates (in `business.md`), a spam tray with bulk reject, export (`npm run export`), `npm run doctor`, the overdue, digest and complaint-alert n8n workflows, a Docker setup, and optional sending on approval. Not built yet, in rough order: more intake channels (Google Form, IMAP), custom categories, and turning an edit into a saved template or fact. Contributions are welcome; read [CONTRIBUTING.md](CONTRIBUTING.md) first.
 
 ## Licence
 
@@ -224,3 +241,4 @@ MIT. See [LICENSE](LICENSE). The interface review used guidance from [unslop](ht
 - Anthropic SDK for the Claude API (optional; mock mode is the default)
 - Vitest for tests, ESLint for linting
 - n8n for the intake and approval workflows (Gmail drafts only; no permission that can send)
+- Gmail API over plain HTTPS for optional sending

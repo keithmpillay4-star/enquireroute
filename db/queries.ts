@@ -125,6 +125,8 @@ export function setDraftHandoff(db: Db, id: number, value: "ok" | "failed"): voi
 
 /** Fold the WAL into the main file and truncate it, so deleted text is not left in the -wal file. */
 function scrub(db: Db) {
+  // The send log keeps who, when and the result, but not the customer's address.
+  db.run(sql`UPDATE sends SET recipient = NULL WHERE enquiry_id IS NULL AND recipient IS NOT NULL`);
   // A case holds the sender and booking details, so it goes with its last enquiry.
   db.run(sql`DELETE FROM cases WHERE id NOT IN (SELECT case_id FROM enquiries WHERE case_id IS NOT NULL)`);
   db.all(sql`PRAGMA wal_checkpoint(TRUNCATE)`);

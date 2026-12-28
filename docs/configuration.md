@@ -16,7 +16,10 @@ Two places: environment variables (in `.env.local`, copied from `.env.example`) 
 | `N8N_RESEARCH_URL` | unset | Turns on the research assistant for enquiries that need a person. Costs money per enquiry. See docs/n8n-workflows.md. |
 | `FOLLOW_UP_DAYS` | `3` | Days without a reply before one follow-up is drafted. |
 | `AUTO_DRAFT` | unset | Categories that skip in-app approval, e.g. `general,pricing`. Overrides `auto_draft` in business.md. See the README. |
-| `N8N_APPROVAL_URL` | unset | When set, approving a reply tells n8n to make a Gmail draft. |
+| `N8N_APPROVAL_URL` | unset | When set, approving a reply tells n8n to make a Gmail draft. With `SEND_MODE` on, only replies approved by your `auto_draft` rules do. |
+| `SEND_MODE` | `off` | `off`: approving never sends. `mock`: approving goes through the send steps and records a test send, but no email leaves. `gmail`: approving emails the reply. Both `mock` and `gmail` need sign-in (`REQUIRE_LOGIN=1`), and `gmail` also needs `AI_MODE=real`. Any other value, or a missing setting, means off, with a warning on the page. See [sending.md](sending.md). |
+| `SEND_MAX_PER_HOUR` | `10` | Most sends in any 60 minutes, for the whole app. 1 to 100. |
+| `GMAIL_CLIENT_ID`, `GMAIL_CLIENT_SECRET`, `GMAIL_REFRESH_TOKEN` | none | Needed for `SEND_MODE=gmail`. The token may hold the `gmail.send` permission only. Never commit them. |
 | `N8N_INTAKE_URL` | local n8n | Where `npm run send-sample` posts. |
 | `AI_MAX_TOKENS` | 2048 | Output limit per enquiry. Too low and long replies are cut off and marked failed. |
 | `SHOPIFY_WEBHOOK_SECRET` | unset | Turns on `/api/shopify/orders` and checks its signatures. See [shopify.md](shopify.md). |
